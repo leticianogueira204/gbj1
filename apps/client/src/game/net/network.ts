@@ -50,6 +50,8 @@ let client: Client | null = null;
 let room: Room | null = null;
 let sendTimer: number | undefined;
 let reconnecting = false;
+/** só envia movimentos depois de receber a própria posição do servidor */
+let positioned = false;
 
 export const getRoom = () => room;
 export const mySessionId = () => room?.sessionId ?? '';
@@ -76,7 +78,15 @@ function wire(r: Room) {
   remotePlayers.clear();
   vehicles.clear();
 
-  r.onMessage('save', (m: Extract<ServerMsg, { t: 'save' }>) => useGame.setState({ save: m.save }));
+  r.onMessage('save', (m: Extract<ServerMsg, { t: 'save' }>) => {
+    useGame.setState({ save: m.save });
+    // retoma a missão acompanhada: a guardada neste aparelho, se ainda ativa, senão a primeira em andamento
+    const tracked = g().trackedMission;
+    if (!tracked || m.save.missions[tracked]?.status !== 'active') {
+      const active = Object.entries(m.save.missions).find(([, p]) => p.status === 'active')?.[0] ?? null;
+      if (active !== tracked) g().set({ trackedMission: active });
+    }
+  });
   r.onMessage('notify', (m: Extract<ServerMsg, { t: 'notify' }>) => {
     g().notify(m.kind, m.text);
     if (m.kind === 'error' || m.kind === 'warn') sfx('error');
@@ -111,8 +121,11 @@ function wire(r: Room) {
   const st: any = $(r.state);
   st.players.onAdd((p: any, sid: string) => {
     if (sid === r.sessionId) {
+      // posição salva: aplica já, para não enviar a posição padrão antes do jogador aparecer
+      local.x = p.x; local.y = p.y + 1; local.z = p.z;
       local.teleport = { x: p.x, y: p.y + 1, z: p.z };
       local.ry = p.ry;
+      positioned = true;
       return;
     }
     const rp: RemotePlayer = {
@@ -151,6 +164,7 @@ function wire(r: Room) {
   st.listen('weather', (v: string) => useGame.setState({ weather: v }));
 
   r.onLeave((code) => {
+    if (room !== r) return; // sala antiga (ex.: substituída por outra conexão)
     room = null;
     useGame.setState({ connected: false });
     if (code === 4000 || code === 1000) return; // saída voluntária
@@ -158,8 +172,9 @@ function wire(r: Room) {
   });
 
   window.clearInterval(sendTimer);
+  positioned = false;
   sendTimer = window.setInterval(() => {
-    if (!room) return;
+    if (!room || !positioned) return;
     room.send('move', {
       d: {
         x: round(local.x), y: round(local.y), z: round(local.z), ry: round(local.ry), vx: 0, vz: 0,
@@ -202,13 +217,19 @@ async function tryReconnect(token: string) {
   g.notify('error', 'Não foi possível reconectar. Verifique sua internet.');
 }
 
-export async function connect() {
+let connecting: Promise<Room> | null = null;
+/** Entra no mundo. Chamadas simultâneas compartilham a mesma conexão. */
+export function connect(): Promise<Room> {
+  if (room) return Promise.resolve(room);
+  if (connecting) return connecting;
   const s = useGame.getState().session;
-  if (!s) throw new Error('Sem sessão');
+  if (!s) return Promise.reject(new Error('Sem sessão'));
   client = new Client(WS_URL);
-  const r = await client.joinOrCreate(ROOM_NAME, { token: s.token, groupId: s.user.groupId });
-  wire(r);
-  return r;
+  connecting = client
+    .joinOrCreate(ROOM_NAME, { token: s.token, groupId: s.user.groupId })
+    .then((r) => { wire(r); return r; })
+    .finally(() => { connecting = null; });
+  return connecting;
 }
 
 export async function disconnect() {

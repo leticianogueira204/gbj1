@@ -9,7 +9,7 @@ import { initAudio, playMusic, sfx } from '../audio/audio';
 export function TitleScreen() {
   const [hasSession, setHasSession] = useState(!!loadSession());
   const [busy, setBusy] = useState(false);
-  useEffect(() => setHasSession(!!loadSession()), []);
+  useEffect(() => { setHasSession(!!loadSession()); }, []);
   const cont = async () => {
     initAudio();
     playMusic('title');

@@ -1,4 +1,4 @@
-# Status do GBJ I (15/12/2026)
+# Status do GBJ I (15/12/2026, atualizado à tarde)
 
 ## Como rodar localmente
 ```bash
@@ -16,11 +16,26 @@ Entre como `admin` para criar as contas dos jogadores (usuário + senha + nome d
 | Regras compartilhadas (mapa, missões, economia, progressão, diárias) | 16 testes automatizados |
 | Servidor: login, 3 jogadores na mesma sala, sincronização de posição, correção de teletransporte e regiões bloqueadas, chat privado com filtro, compras validadas, missão M01, convite de visitante de uso único, queda e reconexão, persistência após reinício, reset pelo admin com confirmação | 16 testes de integração |
 | Cliente compila (TypeScript estrito + build de produção PWA) | `npm run typecheck`, `vite build` |
-| Navegador (Chromium headless, render por software): título → login → seleção de personagem → mundo 3D carregado, HUD, minimapa, relógio, movimento com teclado, 2 jogadores se vendo (desktop + celular simulado 844×390 com joystick), mapa completo, diário de missões, início da missão M01 com GPS e distância | Script Playwright, sem erros no console |
+| Navegador (Chromium headless, render por software), desktop e celular simulado 844×390 | Scripts Playwright, sem erros no console: |
+| · Título → login → escolha de personagem → cidade 3D, HUD, minimapa, relógio | ✓ |
+| · Dois jogadores se vendo e chat privado entre eles | ✓ |
+| · Missão M01 completa: GPS até o Seu Jorge, diálogo, entrar em casa, recompensa R$V 100 | ✓ |
+| · Interior da casa (móveis, saída) | ✓ |
+| · Loja: comprar camiseta debita o saldo validado no servidor | ✓ |
+| · Carro emprestado da garagem: chamar, entrar, dirigir, colisão | ✓ |
+| · Posição salva volta no próximo login | ✓ |
+
+## Bugs encontrados e corrigidos nos testes de navegador
+- Tela de Amigos travava o jogo (efeito React retornando valor).
+- Missão acompanhada se perdia ao entrar de outro aparelho.
+- Posição salva era sobrescrita pela posição inicial ao entrar.
+- Conexão duplicada no modo de desenvolvimento derrubava a sessão.
+- Controlador de física recriado de forma insegura no modo de desenvolvimento.
+- Distância para entrar no carro era menor que a distância em que ele aparece.
 
 ## Ainda não testado no navegador
-- Dirigir carros, entrar em interiores, minigames, compras pela loja, garagem e chat pela interface (a lógica do servidor está testada, a interface ainda não foi exercitada ponta a ponta).
-- Desempenho em celular real (o teste usou render por software).
+- Minigames, trem e bondinho, garagem (pintura, rodas, empréstimo), trabalhos e diárias pela interface (a lógica do servidor está testada).
+- Desempenho em celular real (o teste usou render por software, ~17 FPS).
 
 ## Pendências conhecidas
 - Supabase: `SupabaseStore` e migrações escritos, mas não testados contra um projeto real (precisa de autorização para configurar).
@@ -28,7 +43,6 @@ Entre como `admin` para criar as contas dos jogadores (usuário + senha + nome d
 - Visitar a casa dos amigos ainda não implementado (cada um vê só a própria casa).
 - Vida e energia são mecânicas locais do cliente.
 - Reset pelo admin com o jogador online pode ser sobrescrito pelo autosave da sala.
-- Nomes reais das crianças e qual foto é G/B/J ainda não definidos (placeholders "Protagonista G/B/J").
 
 ## Critérios de aceitação
-O jogo **não** está pronto para entrega: faltam os testes de navegador listados acima, Supabase e deploy.
+O jogo **não** está pronto para entrega: faltam os testes de navegador listados acima, teste em celular real, Supabase e deploy.

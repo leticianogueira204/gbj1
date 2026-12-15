@@ -196,7 +196,7 @@ export function Director() {
           const s = v.buf[v.buf.length - 1];
           if (!s) continue;
           const mine = v.owner === g.save.userId;
-          if (near(local.x, local.z, s.x, s.z, 3.6)) {
+          if (near(local.x, local.z, s.x, s.z, 5.5)) {
             if (v.driver && v.driver !== g.save.userId) set(`ride-${v.id}`, 'Entrar como passageiro', () => enterVehicle(v.id));
             else if (mine) set(`car-${v.id}`, 'Entrar no veículo', () => enterVehicle(v.id));
           }

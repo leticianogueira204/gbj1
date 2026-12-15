@@ -20,9 +20,9 @@ Definidos em `packages/shared/src/catalog/characters.ts`. Os três começam com 
 
 | Código | Apelido | Personalidade | Habilidade |
 |---|---|---|---|
-| G | O Animado | extrovertido, brincalhão | **Papo Bom**: pista extra em diálogos, 5% de desconto nas lojas |
-| B | O Estrategista | calmo, observador | **Mente Afiada**: dica grátis em enigmas, mais tempo em desafios cronometrados |
-| J | O Atleta | esportista, corajoso | **Arrancada**: corre 15% mais rápido |
+| G · Gui | O Atleta | esportista, corajoso; camisa preto‑dourada | **Arrancada**: corre 15% mais rápido |
+| B · Benjamin | O Estrategista | calmo, observador; camisa listrada rubro‑negra | **Mente Afiada**: dica grátis em enigmas, mais tempo em desafios cronometrados |
+| J · João | O Animado | extrovertido, brincalhão; camisa vermelha | **Papo Bom**: pista extra em diálogos, 5% de desconto nas lojas |
 
 Aparência inspirada nas referências: pele morena, cabelos escuros (ondulado / curto / cacheado com degradê), camisas esportivas **fictícias** nas cores vermelho‑branco, listrado rubro‑negro e preto‑dourado. Os nomes de exibição são definidos pelo administrador.
 

@@ -15,6 +15,7 @@ import { Interior } from './interiors/Interiors';
 import { Director } from './Director';
 import { OCEAN_Z } from '@gbj/shared';
 import { updateAmbient } from '../audio/audio';
+import { getRoom } from './net/network';
 
 function AmbientAudio() {
   useFrame(() => {
@@ -53,7 +54,7 @@ export function GameCanvas() {
   const interior = useGame((s) => s.interior);
   const prof = PROFILES[quality];
   const [dpr, setDpr] = useState(prof.dpr);
-  useEffect(() => setDpr(prof.dpr), [prof.dpr]);
+  useEffect(() => { setDpr(prof.dpr); }, [prof.dpr]);
   const downgrade = () => {
     // redução automática de resolução em aparelhos mais simples
     setDpr((d) => Math.max(0.6, d - 0.15));
@@ -69,7 +70,7 @@ export function GameCanvas() {
         dpr={dpr}
         gl={{ antialias: prof.antialias, powerPreference: 'high-performance' }}
         camera={{ fov: 65, near: 0.1, far: prof.viewDistance + 400, position: [70, 6, 150] }}
-        onCreated={({ gl }) => gl.setClearColor('#87ceeb')}
+        onCreated={({ gl, scene, camera }) => { gl.setClearColor('#87ceeb'); if (import.meta.env.DEV || import.meta.env.VITE_E2E) Object.assign(window, { __gbj: { scene, camera, local, getRoom, useGame } }); }}
       >
         <PerformanceMonitor onDecline={downgrade} flipflops={3} />
         <Suspense fallback={null}>

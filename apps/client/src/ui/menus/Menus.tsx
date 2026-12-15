@@ -149,7 +149,7 @@ function ShopMenu({ hairOnly }: { hairOnly?: boolean }) {
               <b>{i.name}</b>
               <small>{price ? money(price) : 'Grátis'}{locked ? ` · Nível ${i.minLevel}` : ''}</small>
               {owned ? <span className="tag">Comprado ✓</span> : (
-                <button className="btn small primary" disabled={locked || save.balance < price} onClick={() => send({ t: 'buy:item', id: i.id })}>Comprar</button>
+                <button className="btn small primary" disabled={locked || save.balance < price} onClick={() => send({ t: 'buy:item', id: i.id })}>{price ? 'Comprar' : 'Pegar'}</button>
               )}
             </div>
           );
@@ -315,7 +315,7 @@ function FriendsMenu() {
   useGame((s) => s.playersVersion);
   const [text, setText] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
-  useEffect(() => endRef.current?.scrollIntoView(), [chat]);
+  useEffect(() => { endRef.current?.scrollIntoView(); }, [chat]);
   const visitor = save.role === 'visitor';
   return (
     <Panel title="💬 Amigos" wide>

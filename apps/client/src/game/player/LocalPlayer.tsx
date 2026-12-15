@@ -24,6 +24,7 @@ export function LocalPlayer() {
   const vehicleId = useGame((s) => s.vehicle);
   const firstPerson = useGame((s) => s.firstPerson);
   const { world, rapier } = useRapier();
+  if (import.meta.env.DEV || import.meta.env.VITE_E2E) Object.assign(window, { __gbjPhys: { world, rapier } });
   const { camera } = useThree();
   const body = useRef<RapierRigidBody>(null!);
   const carBody = useRef<RapierRigidBody>(null!);
@@ -37,25 +38,28 @@ export function LocalPlayer() {
   const camPos = useRef(new THREE.Vector3(local.x, local.y + 4, local.z - 6));
   const lastCrash = useRef(0);
 
-  const controller = useMemo(() => {
-    const c = world.createCharacterController(0.05);
-    c.setUp({ x: 0, y: 1, z: 0 });
-    c.enableAutostep(0.45, 0.25, true);
-    c.enableSnapToGround(0.6);
-    c.setMaxSlopeClimbAngle((55 * Math.PI) / 180);
-    c.setMinSlopeSlideAngle((60 * Math.PI) / 180);
-    c.setApplyImpulsesToDynamicBodies(true);
-    return c;
+  // controladores criados e destruídos no mesmo efeito (seguro com o StrictMode do React)
+  const ctrls = useRef<{ walk: ReturnType<typeof world.createCharacterController>; car: ReturnType<typeof world.createCharacterController> } | null>(null);
+  useEffect(() => {
+    const walk = world.createCharacterController(0.05);
+    walk.setUp({ x: 0, y: 1, z: 0 });
+    walk.enableAutostep(0.45, 0.25, true);
+    walk.enableSnapToGround(0.6);
+    walk.setMaxSlopeClimbAngle((55 * Math.PI) / 180);
+    walk.setMinSlopeSlideAngle((60 * Math.PI) / 180);
+    walk.setApplyImpulsesToDynamicBodies(true);
+    const car = world.createCharacterController(0.1);
+    car.setUp({ x: 0, y: 1, z: 0 });
+    car.enableAutostep(0.35, 0.5, false);
+    car.enableSnapToGround(0.8);
+    car.setMaxSlopeClimbAngle((40 * Math.PI) / 180);
+    ctrls.current = { walk, car };
+    return () => {
+      ctrls.current = null;
+      world.removeCharacterController(walk);
+      world.removeCharacterController(car);
+    };
   }, [world]);
-  const carController = useMemo(() => {
-    const c = world.createCharacterController(0.1);
-    c.setUp({ x: 0, y: 1, z: 0 });
-    c.enableAutostep(0.35, 0.5, false);
-    c.enableSnapToGround(0.8);
-    c.setMaxSlopeClimbAngle((40 * Math.PI) / 180);
-    return c;
-  }, [world]);
-  useEffect(() => () => { world.removeCharacterController(controller); world.removeCharacterController(carController); }, [world, controller, carController]);
 
   const ability = save ? characterById(save.character).ability.id : '';
   const attrs = save?.attributes;
@@ -64,7 +68,8 @@ export function LocalPlayer() {
     const dt = Math.min(rawDt, 1 / 20);
     const st = useGame.getState();
     const b = body.current;
-    if (!b) return;
+    if (!b || !ctrls.current) return;
+    const { walk: controller, car: carController } = ctrls.current;
     const blocked = !!(st.menu || st.dialogue || st.puzzle || st.minigame || st.cutscene);
 
     // correção vinda do servidor / teletransporte (interiores, trem, bondinho)

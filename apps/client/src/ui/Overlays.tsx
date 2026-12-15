@@ -51,7 +51,7 @@ export function Dialogue() {
 export function Cutscene() {
   const c = useGame((s) => s.cutscene);
   const [i, setI] = useState(0);
-  useEffect(() => setI(0), [c]);
+  useEffect(() => { setI(0); }, [c]);
   if (!c) return null;
   const line = c.lines[i];
   const next = () => (i + 1 < c.lines.length ? setI(i + 1) : useGame.setState({ cutscene: null }));
