@@ -1,0 +1,12 @@
+{
+  "name": "gbj-i",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["packages/shared", "apps/server", "apps/client"],
+  "scripts": {
+    "dev": "npm run dev -w @gbj/server & npm run dev -w @gbj/client",
+    "build": "npm run build -w @gbj/shared && npm run build -w @gbj/server && npm run build -w @gbj/client",
+    "test": "npm run test -w @gbj/shared && npm run test -w @gbj/server",
+    "typecheck": "npm run typecheck -w @gbj/shared && npm run typecheck -w @gbj/server && npm run typecheck -w @gbj/client"
+  }
+}
