@@ -7,6 +7,7 @@ import { itemById, vehicleById, PAINT_PRICE, WHEEL_STYLES, REPAIR_PRICE_PER_DAMA
 export const CURRENCY = 'R$V';
 export const STARTING_BALANCE = 1500;
 export const MAX_SINGLE_REWARD = 5000;
+export const FOOD_PRICE = 15;
 
 export type TxKind =
   | 'start'
@@ -21,6 +22,7 @@ export type TxKind =
   | 'repair'
   | 'fine'
   | 'fuel'
+  | 'food'
   | 'admin';
 
 export interface Transaction {

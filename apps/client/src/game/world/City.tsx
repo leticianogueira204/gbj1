@@ -220,7 +220,7 @@ function Hills() {
 
 /* ------------------------------ Terreno, praia e água ------------------------------ */
 function Ground() {
-  const grass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#cfc8b8', roughness: 1, map: makeNoiseTexture('#cfc8b8', '#8d877a', 256, 1) }), []);
+  const grass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b4b6b2', roughness: 1, map: makeNoiseTexture('#b9bbb6', '#8a8d88', 256, 1) }), []);
   const sand = useMemo(() => {
     const t = makeNoiseTexture('#f1dca7', '#c9a86a', 256, 1);
     t.repeat.set(60, 4);

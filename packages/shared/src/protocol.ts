@@ -6,6 +6,15 @@ export const ROOM_NAME = 'world';
 export const CLIENT_SEND_HZ = 15;
 export const SERVER_PATCH_MS = 50;
 
+/** Transportes que levam o jogador entre pontos distantes (trem do Corcovado e bondinho). */
+export type TravelRoute = 'train-up' | 'train-down' | 'cable-up' | 'cable-down';
+export const TRAVEL: Record<TravelRoute, { from: string; to: { x: number; z: number }; label: string }> = {
+  'train-up': { from: 'train', to: { x: 0, z: -366 }, label: 'Subir de trenzinho até o Cristo' },
+  'train-down': { from: 'cristo', to: { x: -40, z: -132 }, label: 'Descer de trenzinho' },
+  'cable-up': { from: 'cablecar', to: { x: 540, z: 470 }, label: 'Subir de bondinho ao Pão de Açúcar' },
+  'cable-down': { from: 'sugarloaf', to: { x: 500, z: 340 }, label: 'Descer de bondinho' },
+};
+
 export type MoveMode = 'foot' | 'car' | 'moto';
 
 /** cliente → servidor */
@@ -39,7 +48,10 @@ export type ClientMsg =
   | { t: 'daily:claim'; id: string }
   | { t: 'attr:spend'; key: keyof Attributes }
   | { t: 'home:decor'; key: string; value: string }
-  | { t: 'home:permission'; open: boolean };
+  | { t: 'home:permission'; open: boolean }
+  | { t: 'food:buy' }
+  | { t: 'travel'; route: TravelRoute }
+  | { t: 'minigame:score'; game: string; score: number; startedAt: number };
 
 /** Perfil salvo e enviado ao cliente após o login */
 export interface PlayerSave {

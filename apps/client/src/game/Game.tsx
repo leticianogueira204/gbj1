@@ -1,0 +1,95 @@
+import { Suspense, useEffect, useState } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { Physics } from '@react-three/rapier';
+import { PerformanceMonitor } from '@react-three/drei';
+import { useGame, local } from '../state/store';
+import { PROFILES, type QualityLevel } from '../lib/quality';
+import { City } from './world/City';
+import { Landmarks } from './world/Landmarks';
+import { Environment } from './world/Environment';
+import { LocalPlayer } from './player/LocalPlayer';
+import { RemotePlayers } from './player/RemotePlayers';
+import { Vehicles } from './vehicles/Vehicles';
+import { Npcs } from './npc/Npcs';
+import { Interior } from './interiors/Interiors';
+import { Director } from './Director';
+import { OCEAN_Z } from '@gbj/shared';
+import { updateAmbient } from '../audio/audio';
+
+function AmbientAudio() {
+  useFrame(() => {
+    const s = useGame.getState();
+    updateAmbient(Math.max(0, OCEAN_Z - local.z), (s.forcedWeather ?? s.weather) !== 'sun' && (s.forcedWeather ?? s.weather) !== 'clouds', !!s.interior);
+  });
+  return null;
+}
+
+function Fps() {
+  const show = useGame((s) => s.settings.showFps);
+  const [fps, setFps] = useState(0);
+  useEffect(() => {
+    if (!show) return;
+    let frames = 0;
+    let raf = 0;
+    const loop = () => {
+      frames++;
+      raf = requestAnimationFrame(loop);
+    };
+    loop();
+    const t = setInterval(() => {
+      setFps(frames);
+      frames = 0;
+    }, 1000);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearInterval(t);
+    };
+  }, [show]);
+  return show ? <div className="fps">{fps} FPS</div> : null;
+}
+
+export function GameCanvas() {
+  const quality = useGame((s) => s.settings.quality);
+  const interior = useGame((s) => s.interior);
+  const prof = PROFILES[quality];
+  const [dpr, setDpr] = useState(prof.dpr);
+  useEffect(() => setDpr(prof.dpr), [prof.dpr]);
+  const downgrade = () => {
+    // redução automática de resolução em aparelhos mais simples
+    setDpr((d) => Math.max(0.6, d - 0.15));
+    const order: QualityLevel[] = ['high', 'medium', 'low'];
+    const i = order.indexOf(useGame.getState().settings.quality);
+    if (dpr <= 0.75 && i < 2 && !localStorage.getItem('gbj.quality.manual')) useGame.getState().updateSettings({ quality: order[i + 1] });
+  };
+  return (
+    <>
+      <Canvas
+        className="game-canvas"
+        shadows={prof.shadows}
+        dpr={dpr}
+        gl={{ antialias: prof.antialias, powerPreference: 'high-performance' }}
+        camera={{ fov: 65, near: 0.1, far: prof.viewDistance + 400, position: [70, 6, 150] }}
+        onCreated={({ gl }) => gl.setClearColor('#87ceeb')}
+      >
+        <PerformanceMonitor onDecline={downgrade} flipflops={3} />
+        <Suspense fallback={null}>
+          <Physics gravity={[0, -24, 0]} timeStep="vary">
+            <Environment />
+            <group visible={!interior}>
+              <City />
+              <Landmarks />
+              <Npcs />
+              <Vehicles />
+            </group>
+            <Interior />
+            <LocalPlayer />
+            <RemotePlayers />
+            <Director />
+            <AmbientAudio />
+          </Physics>
+        </Suspense>
+      </Canvas>
+      <Fps />
+    </>
+  );
+}

@@ -4,7 +4,7 @@ import type { SessionInfo } from '../lib/api';
 import { detectQuality, type QualityLevel } from '../lib/quality';
 
 export type Screen = 'title' | 'login' | 'select' | 'loading' | 'game' | 'admin';
-export type Menu = null | 'map' | 'missions' | 'inventory' | 'shop' | 'garage' | 'customize' | 'friends' | 'ranking' | 'profile' | 'settings' | 'dealer' | 'home' | 'jobs';
+export type Menu = null | 'map' | 'missions' | 'inventory' | 'shop' | 'garage' | 'customize' | 'friends' | 'ranking' | 'profile' | 'settings' | 'dealer' | 'home' | 'jobs' | 'hair';
 
 export interface Notice {
   id: number;
@@ -50,6 +50,7 @@ interface GameStore {
   cutscene: { lines: DialogueLine[]; title: string } | null;
   firstPerson: boolean;
   interior: string; // id do POI cujo interior está aberto
+  vehicle: string; // veículo em que o jogador está
   timeOfDay: number;
   weather: string;
   forcedWeather: string | null;
@@ -89,6 +90,7 @@ export const useGame = create<GameStore>((set, get) => ({
   cutscene: null,
   firstPerson: false,
   interior: '',
+  vehicle: '',
   timeOfDay: 9,
   weather: 'sun',
   forcedWeather: null,

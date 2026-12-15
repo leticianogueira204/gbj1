@@ -90,6 +90,17 @@ export function createApi(store: Store) {
     res.json({ transactions: await store.listTransactions(req.session!.sub, 100) });
   }));
 
+  /** Veículos que amigos emprestaram para mim */
+  r.get('/me/borrowed', auth(['player', 'admin']), wrap(async (req, res) => {
+    const users = (await store.listUsers()).filter((u) => u.groupId === req.session!.groupId && u.role === 'player' && u.id !== req.session!.sub);
+    const out: { id: string; model: string; color: string; owner: string }[] = [];
+    for (const u of users) {
+      const s = await store.loadSave(u.id);
+      for (const v of s.vehicles) if (v.lentTo === req.session!.sub) out.push({ id: v.id, model: v.model, color: v.color, owner: u.displayName });
+    }
+    res.json({ vehicles: out });
+  }));
+
   /** Ranking e amigos: somente dados de jogo (sem dados pessoais) */
   r.get('/ranking', auth(['player', 'admin']), wrap(async (req, res) => {
     const users = (await store.listUsers()).filter((u) => u.groupId === req.session!.groupId && u.role === 'player');

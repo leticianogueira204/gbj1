@@ -104,8 +104,8 @@ export function Environment() {
   useFrame(({ clock, scene: sc }, dt) => {
     timeUniform.value = clock.elapsedTime;
     // suaviza o relógio vindo do servidor
-    const target = useGame.getState().timeOfDay;
-    let diff = target - smooth.current;
+    const targetT = useGame.getState().timeOfDay;
+    let diff = targetT - smooth.current;
     if (diff < -12) diff += 24;
     if (diff > 12) diff -= 24;
     smooth.current = (smooth.current + diff * Math.min(1, dt * 2) + 24) % 24;

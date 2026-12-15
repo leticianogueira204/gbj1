@@ -18,7 +18,7 @@ export const DAILY_POOL: DailyDef[] = [
   { id: 'd-job', name: 'Trabalhador', description: 'Complete 2 trabalhos', kind: 'job', target: 2, reward: { money: 150, xp: 70 } },
   { id: 'd-arcade', name: 'Fliperama', description: 'Faça 300 pontos no Pixel Corredor', kind: 'minigame', target: 300, reward: { money: 90, xp: 50 } },
   { id: 'd-mall', name: 'Compras', description: 'Visite o Shopping Onda Azul', kind: 'visit', poi: 'mall', target: 1, reward: { money: 60, xp: 30 } },
-  { id: 'd-coins', name: 'Caça-Moedas', description: 'Encontre 5 moedas escondidas pela cidade', kind: 'collect', target: 5, reward: { money: 150, xp: 60 } },
+  { id: 'd-fort', name: 'Vista do Forte', description: 'Visite o Forte da Ponta', kind: 'visit', poi: 'fort', target: 1, reward: { money: 90, xp: 45 } },
   { id: 'd-square', name: 'Praça', description: 'Encontre os amigos na Praça do Coreto', kind: 'visit', poi: 'square', target: 1, reward: { money: 70, xp: 40 } },
   { id: 'd-garage', name: 'Mecânico', description: 'Visite a Garagem dos Amigos', kind: 'visit', poi: 'garage', target: 1, reward: { money: 60, xp: 30 } },
   { id: 'd-race', name: 'Corredor', description: 'Complete qualquer corrida', kind: 'race', target: 1, reward: { money: 140, xp: 70 } },

@@ -5,7 +5,7 @@
 import {
   missionById, isMissionAvailable, advanceStep, newProgress, priceForItem, priceForVehicle, itemById, vehicleById,
   priceForPaint, priceForWheels, priceForRepair, addXp, levelUpReward, spendAttributePoint, JOBS, dailiesFor,
-  brasiliaDate, PAINT_COLORS, WHEEL_STYLES, EconomyError, characterById,
+  brasiliaDate, FOOD_PRICE, PAINT_COLORS, WHEEL_STYLES, EconomyError, characterById,
   type PlayerSave, type ServerMsg, type Appearance, type Attributes, type TxKind, type Slot,
 } from '@gbj/shared';
 import { randomUUID } from 'node:crypto';
@@ -92,6 +92,9 @@ export class GameService {
     }
     save.missions[id] = res.progress;
     out.push({ t: 'mission:update', id, progress: res.progress });
+    const doneStep = m.steps[prog.step];
+    if (res.stepDone && doneStep?.kind === 'race') this.bumpDaily(save, 'race', 1);
+    if (res.stepDone && doneStep?.kind === 'minigame' && doneStep.game === 'arcade-runner') this.bumpDaily(save, 'minigame', data?.score ?? 0);
     if (res.missionDone) {
       const bonus = m.coopBonus && ctx.friendsNearby > 0 ? 1.25 : 1;
       const money = Math.round(m.reward.money * bonus);
@@ -290,6 +293,28 @@ export class GameService {
     await this.grantXp(save, d.reward.xp, out);
     await this.store.writeSave(save);
     return out;
+  }
+
+  async buyFood(save: PlayerSave) {
+    const out: ServerMsg[] = [];
+    await this.pay(save, -FOOD_PRICE, 'food', 'Lanche', out);
+    save.energy = 100;
+    save.health = 100;
+    await this.store.writeSave(save);
+    out.push({ t: 'notify', kind: 'success', text: '😋 Delícia! Energia recarregada.' });
+    return out;
+  }
+
+  /** Pontuação de minigame fora de missão (conta para diárias). Validação de plausibilidade por tempo. */
+  async minigameScore(save: PlayerSave, game: string, score: number, startedAt: number, now = Date.now()) {
+    const s = Math.max(0, Math.floor(Number(score) || 0));
+    const minMs = s * (game === 'arcade-runner' ? 20 : 400);
+    if (now - startedAt < minMs || now - startedAt > 3600_000) throw new GameError('Pontuação inválida');
+    if (game === 'arcade-runner') this.bumpDaily(save, 'minigame', s);
+    const key = `best:${game}`;
+    if (s > (save.stats[key] ?? 0)) save.stats[key] = s;
+    await this.store.writeSave(save);
+    return [] as ServerMsg[];
   }
 
   /* ----------------------------- Atributos e casa ----------------------------- */

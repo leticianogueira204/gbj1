@@ -5,7 +5,7 @@
 import { Room, type Client } from '@colyseus/core';
 import {
   MAX_SPEED_BY_MODE, WORLD_HALF, isUnlocked, currentChapter, SPAWN, POIS, QUICK_MESSAGES, EMOJIS, vehicleById,
-  fineFor, type PlayerSave, type ServerMsg, type ClientMsg, type MoveMsg,
+  fineFor, TRAVEL, poiById, type PlayerSave, type ServerMsg, type ClientMsg, type MoveMsg,
 } from '@gbj/shared';
 import { PlayerState, VehicleState, WorldState } from './schema';
 import { verifySession, type SessionClaims } from '../auth/tokens';
@@ -245,6 +245,19 @@ export class WorldRoom extends Room<WorldState> {
         case 'daily:claim': out = await this.game.claimDaily(s.save, msg.id); break;
         case 'attr:spend': out = await this.game.spendAttr(s.save, msg.key); break;
         case 'home:decor': out = await this.game.homeDecor(s.save, msg.key, msg.value); break;
+        case 'travel': {
+          const r = TRAVEL[msg.route];
+          if (!r) throw new GameError('Rota inválida');
+          const from = poiById(r.from);
+          if (Math.hypot(p.x - from.x, p.z - from.z) > 30) throw new GameError('Vá até a estação');
+          if (!isUnlocked(r.to.x, r.to.z, this.chapterOf(s.save))) throw new GameError('Região bloqueada — continue a história!');
+          p.x = r.to.x; p.z = r.to.z; p.y = 140;
+          s.lastMoveAt = Date.now();
+          this.sendMsg(client, { t: 'correct', x: r.to.x, y: 140, z: r.to.z, reason: 'Boa viagem! 🚡' });
+          break;
+        }
+        case 'food:buy': out = await this.game.buyFood(s.save); break;
+        case 'minigame:score': out = await this.game.minigameScore(s.save, msg.game, msg.score, msg.startedAt); break;
         case 'home:permission':
           s.save.home.open = !!msg.open;
           await WorldRoom.store.writeSave(s.save);
@@ -280,7 +293,7 @@ export class WorldRoom extends Room<WorldState> {
       return;
     }
     s.speedStrikes = 0;
-    if (Math.abs(d.x) > WORLD_HALF || Math.abs(d.z) > WORLD_HALF || d.y < -20 || d.y > 200) return reject('Fora do mapa');
+    if (Math.abs(d.x) > WORLD_HALF || Math.abs(d.z) > WORLD_HALF || d.y < (d.interior ? -80 : -20) || d.y > 200) return reject('Fora do mapa');
     if (!isUnlocked(d.x, d.z, chapter) && !(s.claims.role === 'admin')) return reject('Região bloqueada — continue a história para liberar!');
 
     // veículos: só quem dirige atualiza a posição do veículo
@@ -321,7 +334,8 @@ export class WorldRoom extends Room<WorldState> {
     this.game.bumpDaily(s.save, 'distance', dist, mode === 'foot' ? 'foot' : 'drive');
     for (const poi of POIS) {
       if (Math.hypot(poi.x - d.x, poi.z - d.z) < 15) {
-        const flag = `visit:${poi.id}`;
+        const flag = `daily:visit:${poi.id}`;
+        this.game.bumpDaily(s.save, 'noop', 0); // garante a troca de dia antes de marcar
         if (s.save.stats[flag] !== 1) {
           s.save.stats[flag] = 1;
           this.game.bumpDaily(s.save, 'visit', 1, poi.id);
