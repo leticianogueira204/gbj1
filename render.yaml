@@ -1,0 +1,30 @@
+# Servidor multiplayer do GBJ I no Render (Blueprint).
+# Os valores marcados com sync: false são preenchidos no painel do Render, nunca no código.
+services:
+  - type: web
+    name: gbj-i-server
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: npm ci --include=dev && npm run build -w @gbj/server
+    startCommand: npm run start -w @gbj/server
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: STORE
+        value: supabase
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: ADMIN_BOOTSTRAP_PASSWORD
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
