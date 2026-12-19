@@ -22,7 +22,7 @@ export interface MoveMsg {
   x: number; y: number; z: number;
   ry: number; // rotação (yaw)
   vx: number; vz: number;
-  anim: 'idle' | 'walk' | 'run' | 'jump' | 'drive' | 'wave';
+  anim: 'idle' | 'walk' | 'run' | 'jump' | 'drive' | 'wave' | 'celebrate';
   mode: MoveMode;
   vehicleId?: string;
   interior?: string; // id do interior em que está, ou vazio

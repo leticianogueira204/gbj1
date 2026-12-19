@@ -5,7 +5,7 @@
 import { Client, getStateCallbacks, type Room } from 'colyseus.js';
 import { ROOM_NAME, CLIENT_SEND_HZ, missionById, type ClientMsg, type ServerMsg } from '@gbj/shared';
 import { WS_URL } from '../../lib/api';
-import { useGame, local } from '../../state/store';
+import { useGame, local, playEmote } from '../../state/store';
 import { sfx } from '../../audio/audio';
 
 export interface Snapshot { t: number; x: number; y: number; z: number; ry: number }
@@ -108,6 +108,7 @@ function wire(r: Room) {
   r.onMessage('mission:done', (m: Extract<ServerMsg, { t: 'mission:done' }>) => {
     const mission = missionById(m.id);
     sfx('mission');
+    playEmote('celebrate', 2400);
     g().notify('success', `✅ ${mission?.name ?? m.id}: +R$V ${m.reward.money} · +${m.reward.xp} XP`);
     if (mission?.cutscene?.length) useGame.setState({ cutscene: { title: mission.name, lines: mission.cutscene } });
     if (g().trackedMission === m.id) g().set({ trackedMission: null });

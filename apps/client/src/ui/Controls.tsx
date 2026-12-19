@@ -2,7 +2,7 @@
  * Controles: joystick virtual, arraste de câmera, botões de ação (mobile) e teclado/mouse (computador).
  */
 import { useEffect, useRef, useState } from 'react';
-import { useGame, input, local } from '../state/store';
+import { useGame, input, local, playEmote } from '../state/store';
 import { isTouchDevice } from '../lib/quality';
 import { sfx } from '../audio/audio';
 import { exitVehicle } from '../game/player/LocalPlayer';
@@ -119,7 +119,8 @@ export function ActionButtons() {
             🏃<small>Correr</small>
           </button>
           <button className="btn-round btn-jump" onPointerDown={(e) => { e.stopPropagation(); input.jump = true; }}>⤴️<small>Pular</small></button>
-          <button className="btn-round" onClick={() => { local.anim = 'wave'; setTimeout(() => local.anim === 'wave' && (local.anim = 'idle'), 2000); }}>👋<small>Acenar</small></button>
+          <button className="btn-round" onClick={() => playEmote('wave')}>👋<small>Acenar</small></button>
+          <button className="btn-round" onClick={() => playEmote('celebrate', 2400)}>🙌<small>Festa</small></button>
         </>
       )}
       <button className="btn-round" onClick={() => useGame.setState((s) => ({ firstPerson: !s.firstPerson }))}>🎥<small>Câmera</small></button>
@@ -149,6 +150,7 @@ function useKeyboard() {
       if (e.code === 'Space' && !local.vehicleId) input.jump = true;
       if (e.code === 'KeyE' || e.code === 'KeyF') g.prompt?.action();
       if (e.code === 'KeyC') useGame.setState((s) => ({ firstPerson: !s.firstPerson }));
+      if (e.code === 'KeyG') playEmote('celebrate', 2400);
       if (e.code === 'KeyM') g.set({ menu: 'map' });
       if (e.code === 'KeyJ') g.set({ menu: 'missions' });
       if (e.code === 'KeyH') sfx('horn');

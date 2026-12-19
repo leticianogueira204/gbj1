@@ -322,7 +322,7 @@ export class WorldRoom extends Room<WorldState> {
     } else s.speedingSince = 0;
 
     p.x = d.x; p.y = d.y; p.z = d.z; p.ry = d.ry;
-    p.anim = ['idle', 'walk', 'run', 'jump', 'drive', 'wave'].includes(d.anim) ? d.anim : 'idle';
+    p.anim = ['idle', 'walk', 'run', 'jump', 'drive', 'wave', 'celebrate'].includes(d.anim) ? d.anim : 'idle';
     p.mode = mode;
     p.vehicleId = d.vehicleId ?? '';
     p.interior = typeof d.interior === 'string' ? d.interior.slice(0, 32) : '';

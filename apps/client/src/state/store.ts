@@ -131,6 +131,15 @@ export const input = {
   interact: false,
 };
 
+/** Emote curto (acenar, comemorar): toca enquanto o jogador está parado e volta ao normal sozinho. */
+let emoteTimer: ReturnType<typeof setTimeout> | undefined;
+export function playEmote(anim: 'wave' | 'celebrate', ms = 2000) {
+  if (local.vehicleId) return;
+  local.anim = anim;
+  clearTimeout(emoteTimer);
+  emoteTimer = setTimeout(() => { if (local.anim === anim) local.anim = 'idle'; }, ms);
+}
+
 export const local = {
   x: 70,
   y: 2,
@@ -139,7 +148,7 @@ export const local = {
   speed: 0,
   mode: 'foot' as 'foot' | 'car' | 'moto',
   vehicleId: '' as string,
-  anim: 'idle' as 'idle' | 'walk' | 'run' | 'jump' | 'drive' | 'wave',
+  anim: 'idle' as 'idle' | 'walk' | 'run' | 'jump' | 'drive' | 'wave' | 'celebrate',
   teleport: null as null | { x: number; y: number; z: number },
   cameraYaw: 0,
   cameraPitch: 0.35,

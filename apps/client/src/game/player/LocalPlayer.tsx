@@ -137,7 +137,7 @@ export function LocalPlayer() {
         while (d < -Math.PI) d += Math.PI * 2;
         local.ry += d * Math.min(1, dt * 12);
       }
-      local.anim = !grounded.current ? 'jump' : mag < 0.05 ? (local.anim === 'wave' ? 'wave' : 'idle') : wantsRun ? 'run' : 'walk';
+      local.anim = !grounded.current ? 'jump' : mag < 0.05 ? (local.anim === 'wave' || local.anim === 'celebrate' ? local.anim : 'idle') : wantsRun ? 'run' : 'walk';
       local.mode = 'foot';
       if (grounded.current && mag > 0.1) {
         stepTimer.current -= dt * (wantsRun ? 3 : 2);

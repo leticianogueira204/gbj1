@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { itemById, type Appearance } from '@gbj/shared';
 
-type Anim = 'idle' | 'walk' | 'run' | 'jump' | 'drive' | 'wave';
+type Anim = 'idle' | 'walk' | 'run' | 'jump' | 'drive' | 'wave' | 'celebrate';
 
 const shirtTexCache = new Map<string, THREE.Texture>();
 /**
@@ -276,6 +276,11 @@ export const Character = memo(function Character({ appearance: a, getAnim, getSp
   const elbowR = useRef<THREE.Group>(null!);
   const head = useRef<THREE.Group>(null!);
   const phase = useRef(0);
+  const footLRef = useRef<THREE.Group>(null!);
+  const footRRef = useRef<THREE.Group>(null!);
+  const prevAnim = useRef<Anim>('idle');
+  const animT = useRef(0);
+  const landT = useRef(0);
 
   const skin = useMemo(() => new THREE.MeshStandardMaterial({ color: a.skin, roughness: 0.55, metalness: 0 }), [a.skin]);
   const shirtItem = itemById(a.shirt);
@@ -297,66 +302,133 @@ export const Character = memo(function Character({ appearance: a, getAnim, getSp
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const anim = getAnim();
-    const spd = getSpeed?.() ?? (anim === 'run' ? 7 : anim === 'walk' ? 3 : 0);
+    if (anim !== prevAnim.current) {
+      // aterrissagem: pequeno agachamento ao sair do pulo
+      if (prevAnim.current === 'jump' && anim !== 'drive') landT.current = 0.22;
+      prevAnim.current = anim;
+      animT.current = 0;
+    }
+    animT.current += dt;
+    landT.current = Math.max(0, landT.current - dt);
+    const t = animT.current;
+    const spd = Math.abs(getSpeed?.() ?? (anim === 'run' ? 7 : anim === 'walk' ? 3 : 0));
     const moving = anim === 'walk' || anim === 'run';
-    phase.current += dt * (moving ? 3 + Math.abs(spd) * 0.9 : 1.5);
+    phase.current += dt * (moving ? 3 + spd * 0.9 : 1.5);
     const p = phase.current;
     const swing = anim === 'run' ? 0.9 : anim === 'walk' ? 0.55 : 0;
     const k = Math.min(1, dt * 12);
-    const rx = (o: THREE.Object3D, x: number) => (o.rotation.x += (x - o.rotation.x) * k);
-    const rz = (o: THREE.Object3D, z: number) => (o.rotation.z += (z - o.rotation.z) * k);
-    let bodyY = 0, lean = 0;
+    // aproxima suavemente cada junta do alvo; spd = quão rápido (por segundo)
+    const f = (spd: number) => Math.min(1, dt * spd);
+    const rx = (o: THREE.Object3D, x: number, spd = 12) => (o.rotation.x += (x - o.rotation.x) * f(spd));
+    const ry = (o: THREE.Object3D, y: number, spd = 12) => (o.rotation.y += (y - o.rotation.y) * f(spd));
+    const rz = (o: THREE.Object3D, z: number, spd = 12) => (o.rotation.z += (z - o.rotation.z) * f(spd));
+    let bodyY = 0, bodyX = 0, lean = 0, roll = 0, twist = 0, headX = 0, headY = 0, headZ = 0;
+    let footL = 0, footR = 0;
+
     if (anim === 'drive') {
       rx(legL.current, -1.45); rx(legR.current, -1.45);
       rx(kneeL.current, 1.35); rx(kneeR.current, 1.35);
+      // mãos no volante, virando de leve
+      const steer = Math.sin(p * 0.7) * 0.08;
       rx(armL.current, -0.95); rx(armR.current, -0.95);
-      rx(elbowL.current, -0.55); rx(elbowR.current, -0.55);
-      rz(armL.current, 0.12); rz(armR.current, -0.12);
-      bodyY = -0.35;
+      rx(elbowL.current, -0.6); rx(elbowR.current, -0.6);
+      rz(armL.current, 0.15 + steer); rz(armR.current, -0.15 + steer);
+      bodyY = -0.35 + Math.sin(p * 3) * 0.006;
+      headY = Math.sin(p * 0.3) * 0.15;
     } else if (anim === 'jump') {
-      rx(legL.current, -0.9); rx(kneeL.current, 1.4);
-      rx(legR.current, 0.15); rx(kneeR.current, 0.7);
-      rx(armL.current, -2.5); rx(armR.current, -2.5);
-      rx(elbowL.current, -0.25); rx(elbowR.current, -0.25);
-      rz(armL.current, -0.25); rz(armR.current, 0.25);
+      // impulso (pernas esticadas) e depois encolhe no ar
+      const tuck = Math.min(1, Math.max(0, (t - 0.12) / 0.2));
+      rx(legL.current, -0.25 - tuck * 0.75, 18); rx(kneeL.current, 0.2 + tuck * 1.3, 18);
+      rx(legR.current, 0.1 - tuck * 0.35, 18); rx(kneeR.current, 0.15 + tuck * 0.75, 18);
+      rx(armL.current, -2.4, 16); rx(armR.current, -2.2, 16);
+      rz(armL.current, -0.35, 16); rz(armR.current, 0.35, 16);
+      rx(elbowL.current, -0.3); rx(elbowR.current, -0.3);
+      footL = 0.4; footR = 0.3;
+      headX = -0.15;
     } else if (anim === 'wave') {
-      rx(legL.current, 0); rx(legR.current, 0);
-      rx(kneeL.current, 0.05); rx(kneeR.current, 0.05);
+      rx(legL.current, 0); rx(legR.current, 0.05);
+      rx(kneeL.current, 0.05); rx(kneeR.current, 0.12);
       rx(armL.current, 0.05); rx(elbowL.current, -0.15); rz(armL.current, -0.1);
-      rx(armR.current, -2.7); rz(armR.current, 0.35 + Math.sin(p * 6) * 0.3);
-      rx(elbowR.current, -0.5 + Math.sin(p * 6) * 0.25);
-    } else {
+      const w = Math.sin(t * 9);
+      rx(armR.current, -2.75); rz(armR.current, 0.35 + w * 0.3);
+      rx(elbowR.current, -0.45 + w * 0.25);
+      roll = -0.05; headZ = 0.12; headY = 0.15;
+    } else if (anim === 'celebrate') {
+      // pulinhos com os braços para cima, alternando os punhos
+      const hop = Math.abs(Math.sin(t * 7));
+      bodyY = hop * 0.16;
+      const pump = Math.sin(t * 14);
+      rx(armL.current, -2.9 + pump * 0.25, 18); rx(armR.current, -2.9 - pump * 0.25, 18);
+      rz(armL.current, -0.45, 18); rz(armR.current, 0.45, 18);
+      rx(elbowL.current, -0.5 - pump * 0.3, 18); rx(elbowR.current, -0.5 + pump * 0.3, 18);
+      rx(legL.current, -0.15 * hop, 18); rx(legR.current, -0.15 * hop, 18);
+      rx(kneeL.current, 0.5 * (1 - hop), 18); rx(kneeR.current, 0.5 * (1 - hop), 18);
+      footL = footR = hop * 0.3;
+      headX = -0.25; twist = Math.sin(t * 7) * 0.12;
+    } else if (moving) {
       const s = Math.sin(p);
       rx(legL.current, s * swing);
       rx(legR.current, -s * swing);
       // o joelho dobra quando a perna volta para a frente
       rx(kneeL.current, 0.08 + Math.max(0, Math.sin(p + 1.3)) * swing * 1.5);
       rx(kneeR.current, 0.08 + Math.max(0, Math.sin(p + 1.3 + Math.PI)) * swing * 1.5);
+      // o pé rola: calcanhar na frente, ponta atrás
+      footL = -s * swing * 0.5;
+      footR = s * swing * 0.5;
       rx(armL.current, -s * swing * 0.85);
       rx(armR.current, s * swing * 0.85);
-      rx(elbowL.current, -(anim === 'run' ? 1.1 : 0.2) - Math.max(0, -s) * swing * 0.4);
-      rx(elbowR.current, -(anim === 'run' ? 1.1 : 0.2) - Math.max(0, s) * swing * 0.4);
+      rx(elbowL.current, -(anim === 'run' ? 1.15 : 0.25) - Math.max(0, -s) * swing * 0.45);
+      rx(elbowR.current, -(anim === 'run' ? 1.15 : 0.25) - Math.max(0, s) * swing * 0.45);
       rz(armL.current, -0.1); rz(armR.current, 0.1);
-      bodyY = moving ? Math.abs(Math.sin(p)) * (anim === 'run' ? 0.07 : 0.04) : 0;
-      lean = anim === 'run' ? 0.2 : anim === 'walk' ? 0.05 : 0;
+      bodyY = Math.abs(Math.sin(p)) * (anim === 'run' ? 0.07 : 0.035);
+      lean = anim === 'run' ? 0.2 : 0.05;
+      roll = Math.sin(p) * (anim === 'run' ? 0.04 : 0.03); // balanço do quadril
+      twist = Math.sin(p) * swing * 0.2;
+      headY = -twist * 0.9; // a cabeça fica olhando para a frente
+    } else {
+      // parado: respira, troca o peso de perna e olha em volta de vez em quando
+      const shift = Math.sin(p * 0.35);
+      bodyX = shift * 0.015;
+      roll = shift * 0.025;
+      rx(legL.current, 0.02); rx(legR.current, -0.02);
+      rx(kneeL.current, 0.05 + Math.max(0, -shift) * 0.12); rx(kneeR.current, 0.05 + Math.max(0, shift) * 0.12);
+      rx(armL.current, 0.04 + Math.sin(p * 0.9) * 0.03); rx(armR.current, 0.04 + Math.sin(p * 0.9 + 1) * 0.03);
+      rx(elbowL.current, -0.15); rx(elbowR.current, -0.15);
+      rz(armL.current, -0.1 - shift * 0.02); rz(armR.current, 0.1 - shift * 0.02);
+      const look = Math.sin(p * 0.21) * Math.sin(p * 0.13);
+      headY = look * 0.55;
+      headX = Math.sin(p * 0.17) * 0.06;
+      headZ = -shift * 0.04;
     }
+    // agachamento da aterrissagem
+    if (landT.current > 0) {
+      const l = Math.sin((landT.current / 0.22) * Math.PI);
+      bodyY -= l * 0.09;
+      kneeL.current.rotation.x += l * 0.5 * k;
+      kneeR.current.rotation.x += l * 0.5 * k;
+    }
+    rx(footLRef.current, footL); rx(footRRef.current, footR);
     body.current.position.y += (bodyY - body.current.position.y) * k;
+    body.current.position.x += (bodyX - body.current.position.x) * k;
     body.current.rotation.x += (lean - body.current.rotation.x) * k;
-    // respiração no parado e leve torção do tronco ao andar
-    torso.current.scale.set(1, 1 + (moving ? 0 : Math.sin(p * 1.6) * 0.012), 1);
-    torso.current.rotation.y = moving ? Math.sin(p) * swing * 0.18 : 0;
-    head.current.rotation.y = moving ? -torso.current.rotation.y : Math.sin(p * 0.4) * 0.25;
+    rz(body.current, roll, 8);
+    // respiração
+    torso.current.scale.set(1, 1 + (moving ? 0 : Math.sin(p * 1.6) * 0.012), 1 + (moving ? 0 : Math.sin(p * 1.6) * 0.015));
+    ry(torso.current, twist);
+    rx(head.current, headX, 5);
+    ry(head.current, headY, 5);
+    rz(head.current, headZ, 5);
     root.current.visible = true;
   });
 
-  const leg = (ref: React.RefObject<THREE.Group>, knee: React.RefObject<THREE.Group>, x: number) => (
+  const leg = (ref: React.RefObject<THREE.Group>, knee: React.RefObject<THREE.Group>, foot: React.RefObject<THREE.Group>, x: number) => (
     <group ref={ref} position={[x, 0.88, 0]}>
       <mesh geometry={G.thigh} material={pants} position={[0, -0.18, 0]} castShadow />
       {!longPants && <mesh geometry={G.hem} material={pants} position={[0, -0.27, 0]} />}
       <group ref={knee} position={[0, -0.38, 0]}>
         <mesh geometry={G.knee} material={longPants ? pants : skin} scale={[0.95, 0.9, 0.95]} />
         <mesh geometry={G.shin} material={longPants ? pants : skin} position={[0, -0.19, 0]} castShadow />
-        <group position={[0, -0.4, 0]}>
+        <group ref={foot} position={[0, -0.4, 0]}>
           <mesh geometry={G.shoe} material={shoes} position={[0, -0.035, 0.045]} castShadow />
           <mesh geometry={G.sole} material={sole} position={[0, -0.075, 0.045]} scale={[1, 1, 1.75]} />
           <mesh geometry={G.lace} material={laces} position={[0, 0.012, 0.09]} rotation={[0.35, 0, 0]} />
@@ -386,8 +458,8 @@ export const Character = memo(function Character({ appearance: a, getAnim, getSp
   return (
     <group ref={root}>
       <group ref={body}>
-        {leg(legL, kneeL, -0.095)}
-        {leg(legR, kneeR, 0.095)}
+        {leg(legL, kneeL, footLRef, -0.095)}
+        {leg(legR, kneeR, footRRef, 0.095)}
         <mesh geometry={G.pelvis} material={pants} position={[0, 0.94, 0]} scale={[0.97, 0.55, 0.78]} castShadow />
         <group ref={torso}>
           <mesh geometry={G.torso} material={shirt} castShadow />

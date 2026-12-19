@@ -80,7 +80,7 @@ input, select { background: rgba(255,255,255,0.95); color: #1b1035; border: none
 .joystick-zone { position: absolute; left: 0; bottom: 0; width: 42%; height: 58%; z-index: 3; touch-action: none; }
 .joystick { position: absolute; left: calc(30px + var(--safe-l)); bottom: calc(30px + var(--safe-b)); width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.14); border: 3px solid rgba(255,255,255,.35); }
 .knob { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #ffb36b); box-shadow: 0 4px 12px #0006; }
-.action-buttons { position: absolute; right: calc(16px + var(--safe-r)); bottom: calc(16px + var(--safe-b)); z-index: 4; display: grid; grid-template-columns: repeat(2, auto); gap: 10px; justify-items: center; align-items: end; }
+.action-buttons { position: absolute; right: calc(16px + var(--safe-r)); bottom: calc(16px + var(--safe-b)); z-index: 4; display: grid; grid-template-columns: repeat(3, auto); gap: 10px; justify-items: center; align-items: end; }
 .btn-round { width: 66px; height: 66px; border-radius: 50%; border: 3px solid rgba(255,255,255,.5); background: rgba(27,16,53,.55); font-size: 1.5rem; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; touch-action: none; }
 .btn-round small { font-size: .55rem; font-weight: 800; margin-top: 3px; }
 .btn-round.on { background: rgba(255,122,26,.7); }
