@@ -15,6 +15,7 @@ import {
 
 function Minimap() {
   const ref = useRef<HTMLCanvasElement>(null!);
+  const north = useRef<HTMLSpanElement>(null);
   const save = useGame((s) => s.save);
   useEffect(() => {
     let raf = 0;
@@ -30,7 +31,14 @@ function Minimap() {
         lastRoute = t;
         path = target && Math.hypot(target.x - local.x, target.z - local.z) > 40 ? route(local.x, local.z, target.x, target.z) : target ? [{ x: local.x, z: local.z }, target] : null;
       }
-      drawMap(g, { cx: local.x, cz: local.z, scale: 0.9, w: c.width, h: c.height, rotate: 0 }, useGame.getState().save, path, target, { icons: true, labels: false });
+      // gira junto com a câmera: o que está à frente fica sempre para cima
+      const rot = local.cameraYaw + Math.PI;
+      const st = useGame.getState();
+      drawMap(g, { cx: local.x, cz: local.z, scale: st.vehicle || local.vehicleId ? 0.6 : 0.9, w: c.width, h: c.height, rotate: rot }, st.save, path, target, { icons: true, labels: false, waypoint: st.waypoint });
+      if (north.current) {
+        const r = c.clientWidth / 2 + 3;
+        north.current.style.transform = `translate(${Math.sin(rot) * r}px, ${-Math.cos(rot) * r}px)`;
+      }
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
@@ -38,7 +46,7 @@ function Minimap() {
   return (
     <div className="minimap-wrap" onClick={() => useGame.getState().set({ menu: 'map' })}>
       <canvas ref={ref} width={170} height={170} className="minimap" />
-      <span className="mm-north">N</span>
+      <span className="mm-north" ref={north}>N</span>
     </div>
   );
 }

@@ -46,6 +46,8 @@ interface GameStore {
   chat: ChatLine[];
   unreadChat: number;
   trackedMission: string | null;
+  /** destino marcado pelo jogador no mapa (GPS) */
+  waypoint: { x: number; z: number; name: string } | null;
   prompt: Prompt | null;
   dialogue: { lines: DialogueLine[]; index: number; onDone?: () => void } | null;
   puzzle: { missionId: string; stepId: string; question: string; hints: string[] } | null;
@@ -88,6 +90,7 @@ export const useGame = create<GameStore>((set, get) => ({
   chat: [],
   unreadChat: 0,
   trackedMission: localStorage.getItem('gbj.tracked'),
+  waypoint: null,
   prompt: null,
   dialogue: null,
   puzzle: null,

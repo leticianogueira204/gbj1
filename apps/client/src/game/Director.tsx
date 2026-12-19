@@ -309,6 +309,15 @@ export function Director() {
         }
       }
     }
+    // destino marcado no mapa tem prioridade (o jogador escolheu ir até lá)
+    const wp = g.waypoint;
+    if (wp && !g.interior) {
+      if (near(local.x, local.z, wp.x, wp.z, 9)) {
+        g.set({ waypoint: null });
+        sfx('pickup');
+        g.notify('success', `📍 Você chegou: ${wp.name}`);
+      } else target = wp;
+    }
     navTarget.current = target;
 
     /* ---- marcadores 3D ---- */

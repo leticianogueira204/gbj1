@@ -1,6 +1,7 @@
 /** Menus do jogo: mapa, missões, inventário, loja, concessionária, garagem, visual, amigos, ranking, perfil, ajustes, casa e trabalhos. */
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { MapMenu } from './MapMenu';
 import { MENU_BUTTONS } from '../menuButtons';
 import {
   ALL_MISSIONS, ITEMS, VEHICLES, PAINT_COLORS, WHEEL_STYLES, PAINT_PRICE, QUICK_MESSAGES, EMOJIS, ACHIEVEMENTS, JOBS, CURRENCY,
@@ -57,33 +58,10 @@ function Panel({ title, children, wide }: { title: string; children: React.React
 const money = (n: number) => `${CURRENCY} ${n.toLocaleString('pt-BR')}`;
 
 /* ------------------------------ Mapa ------------------------------ */
-function MapMenu() {
-  const ref = useRef<HTMLCanvasElement>(null!);
-  const save = useGame((s) => s.save);
-  const [zoom, setZoom] = useState(0.55);
-  useEffect(() => {
-    const c = ref.current;
-    const r = c.getBoundingClientRect();
-    c.width = r.width * devicePixelRatio;
-    c.height = r.height * devicePixelRatio;
-    const g = c.getContext('2d')!;
-    g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-    let raf = 0;
-    const loop = () => {
-      drawMap(g, { cx: 0, cz: 0, scale: zoom * (r.width / 700), w: r.width, h: r.height, rotate: 0 }, save, null, null, { icons: true, labels: true });
-      raf = requestAnimationFrame(loop);
-    };
-    loop();
-    return () => cancelAnimationFrame(raf);
-  }, [zoom, save]);
+function MapPanel() {
   return (
     <Panel title="🗺️ Mapa de Rio de Verão" wide>
-      <canvas ref={ref} className="bigmap" />
-      <div className="row">
-        <button className="btn" onClick={() => setZoom((z) => Math.max(0.4, z - 0.1))}>➖</button>
-        <button className="btn" onClick={() => setZoom((z) => Math.min(1.6, z + 0.1))}>➕</button>
-        <span className="legend">🔴 você · 🟢 amigos · 🟡 objetivo · 🔒 regiões liberadas pela história</span>
-      </div>
+      <MapMenu />
     </Panel>
   );
 }
@@ -566,7 +544,7 @@ function renderMenu(menu: Menu, hasSave: boolean) {
   if (menu === 'settings') return <SettingsMenu />;
   if (!menu || !hasSave) return null;
   switch (menu) {
-    case 'map': return <MapMenu />;
+    case 'map': return <MapPanel />;
     case 'missions': return <MissionsMenu />;
     case 'inventory': return <InventoryMenu />;
     case 'shop': return <ShopMenu />;
