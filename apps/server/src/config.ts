@@ -6,7 +6,8 @@ export const config = {
   dataDir: process.env.DATA_DIR ?? fileURLToPath(new URL('../data', import.meta.url)),
   jwtSecret: process.env.JWT_SECRET ?? 'dev-only-secret-change-me-in-production-please',
   corsOrigin: process.env.CORS_ORIGIN ?? '*',
-  supabaseUrl: process.env.SUPABASE_URL ?? '',
+  // aceita a URL com ou sem /rest/v1 ou barra final (o painel do Supabase às vezes mostra assim)
+  supabaseUrl: (process.env.SUPABASE_URL ?? '').trim().replace(/\/+$/, '').replace(/\/(rest|auth)\/v1$/, ''),
   supabaseServiceKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
   supabaseAnonKey: process.env.SUPABASE_ANON_KEY ?? '',
   tokenTtl: '12h',
