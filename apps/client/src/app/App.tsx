@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { useGame } from '../state/store';
-import { TitleScreen, LoginScreen, SelectScreen, LoadingScreen } from '../screens/Screens';
+import { TitleScreen, LoginScreen, SelectScreen, LoadingScreen, MenuBackdrop } from '../screens/Screens';
 import { AdminScreen } from '../screens/Admin';
 import { HUD } from '../ui/HUD';
 import { Controls } from '../ui/Controls';
@@ -41,6 +41,7 @@ export function App() {
   }, []);
   return (
     <>
+      {(screen === 'title' || screen === 'login' || screen === 'select') && <MenuBackdrop />}
       {screen === 'title' && <TitleScreen />}
       {screen === 'login' && <LoginScreen />}
       {screen === 'select' && <SelectScreen />}

@@ -1,5 +1,5 @@
 /** Telas: abertura, login (usuário + senha, sem e-mail), visitante com convite, seleção de personagem, carregamento. */
-import { useEffect, useState } from 'react';
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { CHARACTERS, characterById, type CharacterId } from '@gbj/shared';
 import { useGame } from '../state/store';
 import { login, visitorLogin, resumeSession, api, loadSession } from '../lib/api';
@@ -24,24 +24,51 @@ export function TitleScreen() {
     }
     useGame.setState({ session: s, screen: s.user.role === 'admin' ? 'admin' : s.user.role === 'visitor' || s.user.character ? 'loading' : 'select' });
   };
+  const music = () => { initAudio(); playMusic('title'); };
   return (
-    <div className="screen title-screen" onPointerDown={() => { initAudio(); playMusic('title'); }}>
+    <div className="screen title-screen" onPointerDown={music}>
+      <div className="title-left">
+        <img src="/logo-wordmark.svg" alt="GBJ I" className="wordmark" />
+        <p className="tagline"><span>Férias no Rio de Verão</span><span>O Mistério da Bússola</span></p>
+        <nav className="title-menu">
+          {hasSession && <button className="menu-item primary" disabled={busy} onClick={cont}><i>▶</i>{busy ? 'Entrando...' : 'Continuar'}</button>}
+          <button className={`menu-item ${hasSession ? '' : 'primary'}`} onClick={() => { music(); sfx('click'); useGame.setState({ screen: 'login' }); }}>
+            <i>{hasSession ? '⇄' : '▶'}</i>{hasSession ? 'Trocar de conta' : 'Novo jogo / Entrar'}
+          </button>
+          <button className="menu-item" onClick={() => { initAudio(); useGame.getState().set({ menu: 'settings' }); }}><i>⚙</i>Configurações</button>
+        </nav>
+      </div>
+      <p className="credits">Jogo original · Personagens, cidade e história fictícios</p>
+    </div>
+  );
+}
+
+/* ------------------- fundo 3D das telas de menu ------------------- */
+const TitleScene = lazy(() => import('../game/TitleScene'));
+
+class SceneGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(e: unknown) { console.warn('Fundo 3D indisponível, usando o fundo simples.', e); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
+/** A cidade de verdade passando ao fundo da abertura, do login e da escolha de personagem. */
+export function MenuBackdrop() {
+  const [ready, setReady] = useState(false);
+  return (
+    <div className="menu-backdrop" aria-hidden>
       <div className="sunset" />
       <div className="skyline" />
       <div className="waves" />
-      <div className="logo-wrap">
-        <img src="/logo.svg" alt="GBJ I" className="logo" />
-        <h1>GBJ I</h1>
-        <p className="tagline">Férias no Rio de Verão · O Mistério da Bússola</p>
+      <div className={`backdrop-3d ${ready ? 'on' : ''}`}>
+        <SceneGuard>
+          <Suspense fallback={null}>
+            <TitleScene onReady={() => setReady(true)} />
+          </Suspense>
+        </SceneGuard>
       </div>
-      <div className="title-buttons">
-        {hasSession && <button className="btn big primary" disabled={busy} onClick={cont}>▶ Continuar</button>}
-        <button className="btn big" onClick={() => { initAudio(); playMusic('title'); sfx('click'); useGame.setState({ screen: 'login' }); }}>
-          {hasSession ? 'Trocar de conta' : '▶ Novo jogo / Entrar'}
-        </button>
-        <button className="btn" onClick={() => { initAudio(); useGame.getState().set({ menu: 'settings' }); }}>⚙️ Configurações</button>
-      </div>
-      <p className="credits">Jogo original · Personagens, cidade e história fictícios</p>
+      <div className="vignette" />
     </div>
   );
 }
@@ -71,9 +98,8 @@ export function LoginScreen() {
   };
   return (
     <div className="screen login-screen">
-      <div className="sunset" />
       <form className="panel login" onSubmit={submit}>
-        <img src="/logo.svg" alt="" className="logo small" />
+        <img src="/logo-wordmark.svg" alt="GBJ I" className="wordmark small" />
         <div className="tabs">
           <button type="button" className={mode === 'player' ? 'on' : ''} onClick={() => setMode('player')}>Jogador</button>
           <button type="button" className={mode === 'visitor' ? 'on' : ''} onClick={() => setMode('visitor')}>Tenho um convite</button>
@@ -115,7 +141,6 @@ export function SelectScreen() {
   };
   return (
     <div className="screen select-screen">
-      <div className="sunset" />
       <h2>Escolha seu personagem</h2>
       <div className="char-cards">
         {CHARACTERS.map((c) => (
@@ -164,7 +189,7 @@ export function LoadingScreen() {
   return (
     <div className="screen loading-screen">
       <div className="sunset" />
-      <img src="/logo.svg" alt="" className="logo spin" />
+      <img src="/logo-wordmark.svg" alt="GBJ I" className="wordmark loading" />
       <p>{msg}</p>
       {msg.startsWith('Não') && <button className="btn" onClick={() => useGame.setState({ screen: 'title' })}>Voltar</button>}
       <p className="tip">Dica: siga a coluna de luz amarela para encontrar o próximo objetivo!</p>

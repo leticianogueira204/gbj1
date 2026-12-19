@@ -1,4 +1,10 @@
+/* ------------------------------ fontes ------------------------------ */
+/* Lilita One (títulos) e Rubik (textos): Google Fonts, licença SIL OFL, embutidas no jogo (funcionam offline) */
+@font-face { font-family: 'Lilita One'; font-style: normal; font-weight: 400; font-display: swap; src: url('./assets/fonts/lilita-one-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Rubik'; font-style: normal; font-weight: 300 900; font-display: swap; src: url('./assets/fonts/rubik-latin-var.woff2') format('woff2'); }
+
 :root {
+  --font-display: 'Lilita One', 'Rubik', 'Trebuchet MS', sans-serif;
   --bg: #1b1035;
   --panel: rgba(27, 16, 53, 0.92);
   --accent: #ff7a1a;
@@ -11,7 +17,7 @@
   --safe-r: env(safe-area-inset-right, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
-  font-family: 'Nunito', 'Trebuchet MS', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  font-family: 'Rubik', 'Trebuchet MS', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
   color: var(--text);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -50,10 +56,61 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .logo-wrap { text-align: center; animation: intro 1.2s ease-out; }
 @keyframes intro { from { opacity: 0; transform: scale(.6) translateY(40px); } }
-.title-screen h1 { margin: 6px 0 0; font-size: clamp(3rem, 9vw, 5.5rem); letter-spacing: 2px; font-weight: 900; text-shadow: 0 6px 0 #1b1035, 0 0 30px rgba(255,200,80,.6); }
-.tagline { margin: 4px 0; font-weight: 800; color: #ffe8c2; text-shadow: 0 2px 4px #0008; }
-.title-buttons { display: flex; flex-direction: column; gap: 12px; align-items: center; }
-.credits { position: absolute; bottom: 8px; font-size: .75rem; opacity: .75; }
+
+/* títulos e números de destaque na fonte de jogo */
+h1, h2, h3, .btn.big, .btn.primary, .panel-head h2, .obj-title, .money, .clock, .profile-chip .name, .cs-title,
+.dialogue .speaker, .char-portrait, .char-card b, .menu-item, .tabs button, .avatar, .badge, .invite {
+  font-family: var(--font-display); font-weight: 400; letter-spacing: .4px;
+}
+.btn.big, .btn.primary { text-transform: none; text-shadow: 0 1px 0 #fff6; }
+
+/* fundo das telas de menu: a cidade 3D passando ao fundo */
+.menu-backdrop { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: var(--bg); }
+.menu-backdrop .sunset, .menu-backdrop .skyline, .menu-backdrop .waves { z-index: 0; }
+.backdrop-3d { position: absolute; inset: 0; opacity: 0; transition: opacity 1.6s ease; }
+.backdrop-3d.on { opacity: 1; }
+.title-canvas { position: absolute !important; inset: 0; }
+.vignette { position: absolute; inset: 0; pointer-events: none; background:
+  linear-gradient(90deg, rgba(20,8,45,.82) 0%, rgba(20,8,45,.45) 38%, transparent 62%),
+  linear-gradient(0deg, rgba(20,8,45,.55) 0%, transparent 25%); }
+
+/* tela inicial */
+.title-screen { align-items: flex-start; justify-content: center; padding: calc(16px + var(--safe-t)) calc(20px + var(--safe-r)) calc(28px + var(--safe-b)) calc(5vw + var(--safe-l)); }
+.title-left { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: min(520px, 92vw); }
+.wordmark { width: clamp(220px, 38vw, 460px); height: auto; filter: drop-shadow(0 12px 24px rgba(0,0,0,.45)); animation: logo-in 1s cubic-bezier(.2,1.4,.4,1) both, float 4s ease-in-out 1s infinite; transform-origin: 30% 70%; }
+.wordmark.small { width: 200px; align-self: center; animation: none; }
+.wordmark.loading { width: 260px; animation: float 2s ease-in-out infinite; }
+@keyframes logo-in { from { opacity: 0; transform: scale(.4) rotate(-8deg); } }
+.tagline { margin: -6px 0 10px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; animation: rise .6s .35s ease-out both; }
+.tagline span { font-family: var(--font-display); font-size: clamp(1rem, 2.3vw, 1.35rem); padding: 3px 14px 4px; background: var(--accent); color: #2b1000; transform: skewX(-10deg); box-shadow: 4px 4px 0 #1b1035; }
+.tagline span + span { background: #00c2c7; color: #08272a; font-size: clamp(.85rem, 1.8vw, 1.05rem); }
+.title-menu { display: flex; flex-direction: column; gap: 10px; align-items: stretch; width: min(340px, 86vw); }
+.menu-item { position: relative; display: flex; align-items: center; gap: 12px; padding: 11px 22px 12px 18px; font-size: clamp(1.1rem, 2.4vw, 1.4rem); color: #fff8ee; text-align: left;
+  background: linear-gradient(90deg, rgba(27,16,53,.92), rgba(27,16,53,.7)); border: none; border-left: 6px solid #00c2c7;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%); transition: transform .15s ease, background .15s ease, padding .15s ease;
+  animation: rise .5s ease-out both; text-shadow: 0 2px 0 #0008; }
+.menu-item:nth-child(1) { animation-delay: .5s; } .menu-item:nth-child(2) { animation-delay: .6s; } .menu-item:nth-child(3) { animation-delay: .7s; }
+.menu-item i { font-style: normal; width: 1.2em; text-align: center; color: #ffd23f; }
+.menu-item:hover, .menu-item:focus-visible { transform: translateX(8px); outline: none; background: linear-gradient(90deg, rgba(123,44,191,.95), rgba(214,51,108,.8)); }
+.menu-item:active { transform: translateX(4px) scale(.98); }
+.menu-item.primary { background: linear-gradient(90deg, #ffd23f, #ff7a1a); color: #2b1000; border-left-color: #1b1035; text-shadow: 0 1px 0 #fff8; }
+.menu-item.primary i { color: #2b1000; }
+.menu-item:disabled { opacity: .6; }
+@keyframes rise { from { opacity: 0; transform: translateX(-30px); } }
+.credits { position: absolute; bottom: calc(8px + var(--safe-b)); right: calc(14px + var(--safe-r)); font-size: .75rem; opacity: .8; margin: 0; text-shadow: 0 1px 3px #000; }
+@media (max-height: 430px) {
+  .wordmark { width: clamp(180px, 30vw, 300px); }
+  .title-menu { gap: 7px; }
+  .menu-item { padding: 8px 18px 9px 14px; font-size: 1.05rem; }
+  .tagline { margin-bottom: 6px; }
+}
+@media (orientation: portrait) {
+  .title-screen { align-items: center; padding-left: calc(20px + var(--safe-l)); }
+  .title-left { align-items: center; }
+  .tagline { align-items: center; }
+  .vignette { background: linear-gradient(0deg, rgba(20,8,45,.85) 0%, rgba(20,8,45,.35) 55%, rgba(20,8,45,.2) 100%); }
+  .credits { right: auto; }
+}
 
 .panel { background: var(--panel); border: 2px solid rgba(255,255,255,0.15); border-radius: var(--radius); padding: 18px; box-shadow: 0 20px 50px rgba(0,0,0,.45); backdrop-filter: blur(8px); }
 .panel.login { width: min(420px, 92vw); display: flex; flex-direction: column; gap: 10px; align-items: stretch; text-align: left; }

@@ -7,7 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/*.png', 'logo.svg'],
+      includeAssets: ['icons/*.png', 'logo.svg', 'logo-wordmark.svg'],
       manifest: {
         name: 'GBJ I — Férias no Rio de Verão',
         short_name: 'GBJ I',
@@ -25,7 +25,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,wasm,ogg,mp3}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,wasm,ogg,mp3,woff2}'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api/],
       },
