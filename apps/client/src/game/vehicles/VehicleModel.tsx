@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { vehicleById } from '@gbj/shared';
 import { nightUniform } from '../world/materials';
+import { carParts, wheelGeometry, headlightBeam } from './carGeometry';
 
 const WHEEL_COLORS: Record<string, string> = { std: '#9aa0a6', sport: '#2b2d31', gold: '#d4a017', neon: '#00f5d4' };
 
@@ -17,15 +18,11 @@ export interface VehicleModelProps {
 }
 
 function Wheel({ r, w, rim, refCb }: { r: number; w: number; rim: string; refCb: (g: THREE.Group | null) => void }) {
+  const geo = useMemo(() => wheelGeometry(r, w), [r, w]);
   return (
     <group ref={refCb}>
-      <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
-        <cylinderGeometry args={[r, r, w, 16]} />
-        <meshStandardMaterial color="#1b1b1b" roughness={0.9} />
-      </mesh>
-      <mesh rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[r * 0.6, r * 0.6, w + 0.02, 8]} />
-        <meshStandardMaterial color={rim} metalness={0.8} roughness={0.3} emissive={rim === '#00f5d4' ? rim : '#000'} emissiveIntensity={0.5} />
+      <mesh geometry={geo} castShadow>
+        <meshStandardMaterial vertexColors color={rim} metalness={0.6} roughness={0.4} emissive={rim === '#00f5d4' ? rim : '#000'} emissiveIntensity={0.35} />
       </mesh>
     </group>
   );
@@ -45,6 +42,10 @@ export const VehicleModel = memo(function VehicleModel({ model, color, wheels, d
     return new THREE.MeshStandardMaterial({ color: c, metalness: 0.5, roughness: 0.25 + damage / 250 });
   }, [color, damage]);
   const glass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#1d2b3a', metalness: 0.9, roughness: 0.05, transparent: true, opacity: 0.85 }), []);
+  const trimMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2b2d31', metalness: 0.4, roughness: 0.5 }), []);
+  const beamGeo = useMemo(() => new THREE.PlaneGeometry(3.2, 6), []);
+  const beamMat = useMemo(() => new THREE.MeshBasicMaterial({ map: headlightBeam(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }), []);
+  const beam = useRef<THREE.Mesh>(null);
   const rim = WHEEL_COLORS[wheels] ?? WHEEL_COLORS.std;
   const spin = useRef(0);
 
@@ -56,6 +57,8 @@ export const VehicleModel = memo(function VehicleModel({ model, color, wheels, d
     frontRefs.current.forEach((f) => f && (f.rotation.y = steer * 0.45));
     lights.emissiveIntensity = 0.2 + nightUniform.value * 3;
     tail.emissiveIntensity = 0.3 + nightUniform.value * 1.5;
+    beamMat.opacity = Math.max(0, nightUniform.value - 0.2) * 0.7;
+    if (beam.current) beam.current.visible = beamMat.opacity > 0.01;
     if (smoke.current) {
       smoke.current.visible = damage >= 60;
       smoke.current.position.y = 1.2 + ((performance.now() / 600) % 1) * 0.8;
@@ -66,19 +69,50 @@ export const VehicleModel = memo(function VehicleModel({ model, color, wheels, d
   if (cls === 'moto') {
     return (
       <group>
-        <mesh material={paint} position={[0, 0.75, 0.1]} castShadow>
-          <boxGeometry args={[0.35, 0.4, 1.2]} />
+        {/* quadro */}
+        <mesh position={[0, 0.55, 0.05]} rotation={[0.25, 0, 0]}>
+          <boxGeometry args={[0.12, 0.12, 1.1]} />
+          <meshStandardMaterial color="#2b2d31" metalness={0.6} />
         </mesh>
-        <mesh position={[0, 0.98, -0.25]} castShadow>
-          <boxGeometry args={[0.3, 0.12, 0.7]} />
-          <meshStandardMaterial color="#111" />
+        {/* tanque arredondado */}
+        <mesh material={paint} position={[0, 0.88, 0.25]} scale={[0.36, 0.26, 0.6]} castShadow>
+          <sphereGeometry args={[1, 14, 10]} />
         </mesh>
-        <mesh position={[0, 1.15, 0.65]}>
-          <boxGeometry args={[0.7, 0.05, 0.05]} />
-          <meshStandardMaterial color="#888" metalness={0.8} />
+        {/* carenagem frontal */}
+        <mesh material={paint} position={[0, 0.95, 0.68]} rotation={[-0.5, 0, 0]} castShadow>
+          <boxGeometry args={[0.42, 0.42, 0.12]} />
         </mesh>
-        <mesh material={lights} position={[0, 0.95, 0.78]}>
-          <sphereGeometry args={[0.1, 8, 6]} />
+        <mesh material={glass} position={[0, 1.2, 0.66]} rotation={[-0.6, 0, 0]}>
+          <boxGeometry args={[0.34, 0.22, 0.03]} />
+        </mesh>
+        {/* banco */}
+        <mesh position={[0, 0.92, -0.3]} castShadow>
+          <boxGeometry args={[0.3, 0.1, 0.62]} />
+          <meshStandardMaterial color="#111" roughness={0.9} />
+        </mesh>
+        <mesh material={paint} position={[0, 0.82, -0.62]} rotation={[0.35, 0, 0]}>
+          <boxGeometry args={[0.28, 0.12, 0.4]} />
+        </mesh>
+        {/* garfo, guidão, escapamento */}
+        {[-0.09, 0.09].map((x) => (
+          <mesh key={x} position={[x, 0.68, 0.7]} rotation={[-0.35, 0, 0]}>
+            <cylinderGeometry args={[0.025, 0.025, 0.8]} />
+            <meshStandardMaterial color="#bbb" metalness={0.9} roughness={0.2} />
+          </mesh>
+        ))}
+        <mesh position={[0, 1.12, 0.55]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.025, 0.025, 0.72]} />
+          <meshStandardMaterial color="#222" />
+        </mesh>
+        <mesh position={[0.16, 0.42, -0.45]} rotation={[Math.PI / 2 - 0.15, 0, 0]}>
+          <cylinderGeometry args={[0.05, 0.06, 0.6, 10]} />
+          <meshStandardMaterial color="#c0c0c0" metalness={0.9} roughness={0.2} />
+        </mesh>
+        <mesh material={lights} position={[0, 1.0, 0.76]}>
+          <sphereGeometry args={[0.09, 10, 8]} />
+        </mesh>
+        <mesh material={tail} position={[0, 0.86, -0.84]}>
+          <boxGeometry args={[0.16, 0.06, 0.04]} />
         </mesh>
         {[0.75, -0.65].map((z, i) => (
           <group key={z} position={[0, 0.35, z]} ref={(g) => { if (i === 0) frontRefs.current[0] = g; }}>
@@ -93,43 +127,20 @@ export const VehicleModel = memo(function VehicleModel({ model, color, wheels, d
     );
   }
 
-  const sport = cls === 'sport';
-  const L = sport ? 4.4 : 3.9, W = 1.85, H = sport ? 0.55 : 0.7;
-  const cabinH = sport ? 0.45 : 0.65;
+  const parts = carParts(cls === 'sport' ? 'sport' : 'sedan');
+  const { L } = parts;
   return (
     <group>
-      <mesh material={paint} position={[0, 0.35 + H / 2, 0]} castShadow>
-        <boxGeometry args={[W, H, L]} />
-      </mesh>
-      <mesh material={paint} position={[0, 0.35 + H + cabinH / 2, sport ? -0.3 : -0.2]} castShadow>
-        <boxGeometry args={[W * 0.86, cabinH, L * (sport ? 0.42 : 0.52)]} />
-      </mesh>
-      <mesh material={glass} position={[0, 0.35 + H + cabinH / 2, sport ? -0.3 : -0.2]}>
-        <boxGeometry args={[W * 0.88, cabinH * 0.75, L * (sport ? 0.4 : 0.5)]} />
-      </mesh>
-      {sport && (
-        <mesh material={paint} position={[0, 0.35 + H + 0.25, -L / 2 + 0.2]}>
-          <boxGeometry args={[W, 0.06, 0.4]} />
-        </mesh>
-      )}
-      {[-0.6, 0.6].map((x) => (
-        <group key={x}>
-          <mesh material={lights} position={[x, 0.35 + H * 0.6, L / 2 + 0.01]}>
-            <boxGeometry args={[0.4, 0.15, 0.04]} />
-          </mesh>
-          <mesh material={tail} position={[x, 0.35 + H * 0.6, -L / 2 - 0.01]}>
-            <boxGeometry args={[0.4, 0.14, 0.04]} />
-          </mesh>
-        </group>
-      ))}
-      {[
-        [-W / 2, L / 2 - 0.75, true],
-        [W / 2, L / 2 - 0.75, true],
-        [-W / 2, -L / 2 + 0.75, false],
-        [W / 2, -L / 2 + 0.75, false],
-      ].map(([x, z, front], i) => (
-        <group key={i} position={[x as number, 0.36, z as number]} ref={(g) => { if (front) frontRefs.current[i] = g; }}>
-          <Wheel r={0.36} w={0.26} rim={rim} refCb={(g) => (wheelRefs.current[i] = g)} />
+      <mesh geometry={parts.body} material={paint} castShadow receiveShadow />
+      <mesh geometry={parts.glass} material={glass} />
+      <mesh geometry={parts.trim} material={trimMat} />
+      <mesh geometry={parts.head} material={lights} />
+      <mesh geometry={parts.tail} material={tail} />
+      {/* facho dos faróis no chão à noite */}
+      <mesh ref={beam} position={[0, 0.06, L / 2 + 3.2]} rotation={[-Math.PI / 2, 0, 0]} geometry={beamGeo} material={beamMat} />
+      {parts.wheels.map(([x, y, z], i) => (
+        <group key={i} position={[x, y, z]} ref={(g) => { if (i < 2) frontRefs.current[i] = g; }}>
+          <Wheel r={parts.wheelR} w={0.26} rim={rim} refCb={(g) => (wheelRefs.current[i] = g)} />
         </group>
       ))}
       <mesh ref={smoke} position={[0, 1.2, L / 2 - 0.4]}>

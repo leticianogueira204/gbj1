@@ -3,15 +3,19 @@
  */
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { emitFx } from './Effects';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useGame, local } from '../../state/store';
 import { PROFILES } from '../../lib/quality';
-import { nightUniform, timeUniform } from './materials';
+import { nightUniform, timeUniform, sunDirUniform } from './materials';
 
 const SKY_DAY = new THREE.Color('#7ec8f0');
-const SKY_SUNSET = new THREE.Color('#ff8c5a');
+const SKY_SUNSET = new THREE.Color('#ff8a5c');
+const SKY_SUNSET_TOP = new THREE.Color('#5b3a9c');
 const SKY_NIGHT = new THREE.Color('#0b1030');
 const SKY_RAIN = new THREE.Color('#7d8a96');
+const WARM = new THREE.Color('#ffb98a');
+const NIGHT_TINT = new THREE.Color('#6f7fd6');
 
 function SkyDome() {
   const mat = useMemo(
@@ -43,7 +47,11 @@ function SkyDome() {
     [],
   );
   const ref = useRef<THREE.Mesh>(null!);
-  useFrame(({ camera }) => ref.current.position.copy(camera.position));
+  useFrame(({ camera }) => {
+    ref.current.position.copy(camera.position);
+    // a cúpula precisa ficar dentro do plano de corte da câmera
+    ref.current.scale.setScalar(Math.min(900, (camera as THREE.PerspectiveCamera).far * 0.9) / 900);
+  });
   return (
     <mesh ref={ref} material={mat} renderOrder={-1}>
       <sphereGeometry args={[900, 24, 16]} />
@@ -53,6 +61,7 @@ function SkyDome() {
 
 function Rain({ count }: { count: number }) {
   const ref = useRef<THREE.LineSegments>(null!);
+  const splashAcc = useRef(0);
   const geo = useMemo(() => {
     const g = new THREE.BufferGeometry();
     const arr = new Float32Array(count * 6);
@@ -77,6 +86,13 @@ function Rain({ count }: { count: number }) {
     }
     pos.needsUpdate = true;
     ref.current.position.set(local.x, local.y - 5, local.z);
+    // respingos (anéis) no chão perto do jogador
+    splashAcc.current += dt * Math.min(70, count / 60);
+    while (splashAcc.current > 1) {
+      splashAcc.current -= 1;
+      const a = Math.random() * Math.PI * 2, d = 1.5 + Math.random() * 16;
+      emitFx('splash', local.x + Math.cos(a) * d, Math.max(0.05, local.y - 0.85), local.z + Math.sin(a) * d, 1);
+    }
   });
   return (
     <lineSegments ref={ref} geometry={geo}>
@@ -118,8 +134,9 @@ export function Environment() {
     const sunset = THREE.MathUtils.clamp(1 - Math.abs(elev - 0.08) / 0.25, 0, 1) * (1 - night);
     const rain = weather === 'rain' || weather === 'storm' ? 1 : weather === 'clouds' ? 0.4 : 0;
 
-    const top = SKY_DAY.clone().lerp(SKY_SUNSET, sunset * 0.6).lerp(SKY_NIGHT, night).lerp(SKY_RAIN, rain * 0.6 * (1 - night));
-    const bottom = top.clone().lerp(new THREE.Color('#ffd1a1'), sunset * 0.7).lerp(new THREE.Color('#dfefff'), (1 - night) * 0.3);
+    // pôr do sol colorido: topo arroxeado, horizonte laranja-rosado
+    const top = SKY_DAY.clone().lerp(SKY_SUNSET_TOP, sunset * 0.75).lerp(SKY_NIGHT, night).lerp(SKY_RAIN, rain * 0.6 * (1 - night));
+    const bottom = top.clone().lerp(new THREE.Color('#dfefff'), (1 - night) * (1 - sunset) * 0.3).lerp(SKY_SUNSET, sunset * 0.85 * (1 - rain * 0.7)).lerp(new THREE.Color('#2a1d4a'), night * 0.5);
     if (!skyMat.current) sc.traverse((o) => { if ((o as THREE.Mesh).material instanceof THREE.ShaderMaterial && ((o as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uTop) skyMat.current = (o as THREE.Mesh).material as THREE.ShaderMaterial; });
     if (skyMat.current) {
       skyMat.current.uniforms.uTop.value.copy(top);
@@ -129,6 +146,7 @@ export function Environment() {
     fog.color.copy(bottom);
     fog.far = prof.viewDistance * (1 - rain * 0.35);
 
+    sunDirUniform.value.copy(sunDir);
     const lightDir = elev > -0.05 ? sunDir : sunDir.clone().negate(); // lua à noite
     sun.current.position.set(local.x + lightDir.x * 120, local.y + Math.max(0.15, lightDir.y) * 120, local.z + lightDir.z * 120);
     target.position.set(local.x, local.y, local.z);
@@ -136,6 +154,8 @@ export function Environment() {
     sun.current.intensity = interior ? 0 : (elev > 0 ? 2.6 * Math.min(1, elev * 3) : 0.35) * (1 - rain * 0.6);
     sun.current.color.set(elev > 0 ? '#fff4e0' : '#9fb4ff').lerp(new THREE.Color('#ff9a5a'), sunset);
     hemi.current.intensity = interior ? 0.6 : 0.25 + (1 - night) * 0.6;
+    // luz ambiente esquenta no fim da tarde e fica azulada à noite
+    hemi.current.color.set('#cfe8ff').lerp(WARM, sunset * 0.6).lerp(NIGHT_TINT, night * 0.7);
     amb.current.intensity = interior ? 0.7 : 0.12 + (1 - night) * 0.15;
   });
 
@@ -154,6 +174,8 @@ export function Environment() {
         shadow-camera-near={1}
         shadow-camera-far={300}
         shadow-bias={-0.0005}
+        shadow-normalBias={0.04}
+        shadow-radius={prof.level === 'high' ? 4 : 2.5}
       />
       <hemisphereLight ref={hemi} args={['#cfe8ff', '#8a7a5a', 0.6]} />
       <ambientLight ref={amb} intensity={0.2} />

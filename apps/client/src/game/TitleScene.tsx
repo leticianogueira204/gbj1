@@ -65,7 +65,7 @@ export default function TitleScene({ onReady, paused = false }: { onReady?: () =
     <Canvas
       className="title-canvas"
       frameloop={paused ? 'demand' : 'always'}
-      shadows={prof.shadows}
+      shadows={prof.shadows ? 'percentage' : false}
       dpr={Math.min(prof.dpr, 1.25)}
       gl={{ antialias: prof.antialias, powerPreference: 'high-performance' }}
       camera={{ fov: 55, near: 0.5, far: 1200, position: SHOTS[0].cam }}

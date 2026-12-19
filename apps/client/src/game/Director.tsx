@@ -12,6 +12,7 @@ import { vehicles, send, missionStep } from './net/network';
 import { enterVehicle, exitVehicle, stamina } from './player/LocalPlayer';
 import { interiorFor, interiorOrigin, type Spot } from './interiors/interiorLayout';
 import { sfx } from '../audio/audio';
+import { emitFx } from './world/Effects';
 
 /* ------------------------------ Trabalhos (jobs) ------------------------------ */
 export interface ActiveJob {
@@ -147,6 +148,7 @@ export function Director() {
   const beacon = useRef<THREE.Mesh>(null!);
   const ringRef = useRef<THREE.Mesh>(null!);
   const items = useRef<THREE.InstancedMesh>(null!);
+  const halos = useRef<THREE.InstancedMesh>(null!);
   const tmp = useMemo(() => new THREE.Matrix4(), []);
 
   const throttle = (key: string, ms = 1200) => {
@@ -329,6 +331,17 @@ export function Director() {
         items.current.setMatrixAt(i, tmp);
       });
       items.current.instanceMatrix.needsUpdate = true;
+      // auréola pulsando e faíscas subindo em volta de cada item
+      if (halos.current) {
+        halos.current.count = items.current.count;
+        collectibles.forEach((c, i) => {
+          const s = 1 + Math.sin(t * 4 + i) * 0.15;
+          tmp.makeScale(s, s, s).setPosition(c.x, 1.2 + Math.sin(t * 3 + i) * 0.25, c.z);
+          halos.current.setMatrixAt(i, tmp);
+          if (!g.interior && Math.random() < 0.25 && Math.hypot(c.x - local.x, c.z - local.z) < 60) emitFx('sparkle', c.x, 0.9, c.z, 1);
+        });
+        halos.current.instanceMatrix.needsUpdate = true;
+      }
     }
   });
 
@@ -344,7 +357,11 @@ export function Director() {
       </mesh>
       <instancedMesh ref={items} args={[undefined, undefined, 12]} frustumCulled={false}>
         <octahedronGeometry args={[0.45, 0]} />
-        <meshStandardMaterial color="#00f5d4" emissive="#00f5d4" emissiveIntensity={1.2} />
+        <meshStandardMaterial color="#00f5d4" emissive="#00f5d4" emissiveIntensity={1.2} flatShading />
+      </instancedMesh>
+      <instancedMesh ref={halos} args={[undefined, undefined, 12]} frustumCulled={false}>
+        <sphereGeometry args={[0.85, 16, 12]} />
+        <meshBasicMaterial color="#7ffff0" transparent opacity={0.22} depthWrite={false} blending={THREE.AdditiveBlending} />
       </instancedMesh>
     </group>
   );

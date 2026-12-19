@@ -6,6 +6,8 @@ import { Character } from '../game/player/Character';
 import { shirtLabelFor } from '../game/player/labels';
 import { STORY_LOOKS } from '../game/npc/npcLooks';
 import { Pedestrians } from '../game/npc/Npcs';
+import { VehicleModel } from '../game/vehicles/VehicleModel';
+import { nightUniform } from '../game/world/materials';
 
 const params = new URLSearchParams(location.search);
 const anim = (params.get('anim') ?? 'idle') as 'idle';
@@ -14,6 +16,8 @@ const zoom = params.get('zoom') === 'head';
 const outfit = params.get('outfit') === '1';
 const npcs = params.get('npcs') === '1';
 const peds = params.get('peds') === '1';
+const cars = params.get('cars') === '1';
+const night = params.get('night') === '1';
 const angle = view === 'back' ? Math.PI : view === 'side' ? Math.PI / 2 : view === 'three' ? 0.5 : 0;
 
 // conjunto de itens da loja para conferir no modelo
@@ -39,7 +43,12 @@ function Scene() {
         </group>
       ))}
       {peds && <Pedestrians count={600} />}
-      {!npcs && !peds && CHARACTERS.map((c, i) => (
+      {cars && ['car-bolinha', 'car-relampago', 'moto-zigue'].map((id, i) => (
+        <group key={id} position={[(i - 1) * 3, 0, 0]} rotation={[0, angle, 0]}>
+          <VehicleModel model={id} color={['#e9c46a', '#d62828', '#f77f00'][i]} wheels={i === 1 ? 'gold' : 'std'} damage={0} getSpeed={() => 6} getSteer={() => 0.4} />
+        </group>
+      ))}
+      {!cars && !npcs && !peds && CHARACTERS.map((c, i) => (
         <group key={c.id} position={[(i - 1) * (zoom ? 0.6 : 0.9), 0, 0]} rotation={[0, angle, 0]}>
           <Character appearance={{ ...c.baseAppearance, ...(outfit ? OUTFITS[i] : {}) }} label={shirtLabelFor(c.id)} getAnim={() => anim} />
         </group>
@@ -49,7 +58,7 @@ function Scene() {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <Canvas shadows camera={peds ? { position: [9, 2.4, 205], fov: 50 } : npcs ? { position: [0, 1.4, 6.2], fov: 45 } : zoom ? { position: [0, 1.75, 1.7], fov: 30 } : { position: [0, 1.25, 3.2], fov: 40 }} onCreated={({ camera }) => (peds ? camera.lookAt(0, 1.2, 190) : camera.lookAt(0, zoom ? 1.68 : 1.0, 0))}>
+  <Canvas shadows camera={cars ? { position: [0, 4, 9], fov: 45 } : peds ? { position: [9, 2.4, 205], fov: 50 } : npcs ? { position: [0, 1.4, 6.2], fov: 45 } : zoom ? { position: [0, 1.75, 1.7], fov: 30 } : { position: [0, 1.25, 3.2], fov: 40 }} onCreated={({ camera }) => { if (night) nightUniform.value = 1; if (peds) camera.lookAt(0, 1.2, 190); else if (cars) camera.lookAt(0, 0.6, 0); else camera.lookAt(0, zoom ? 1.68 : 1.0, 0); }}>
     <Scene />
   </Canvas>,
 );

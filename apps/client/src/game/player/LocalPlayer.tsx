@@ -12,6 +12,7 @@ import { useGame, input, local } from '../../state/store';
 import { Character } from './Character';
 import { shirtLabelFor } from './labels';
 import { VehicleModel } from '../vehicles/VehicleModel';
+import { emitFx } from '../world/Effects';
 import { vehicles, send } from '../net/network';
 import { setEngine, sfx } from '../../audio/audio';
 
@@ -36,6 +37,7 @@ export function LocalPlayer() {
   const carSpeed = useRef(0);
   const steer = useRef(0);
   const stepTimer = useRef(0);
+  const dustAcc = useRef(0);
   const camPos = useRef(new THREE.Vector3(local.x, local.y + 4, local.z - 6));
   const lastCrash = useRef(0);
 
@@ -122,7 +124,11 @@ export function LocalPlayer() {
       const desired = { x: dir.x * speed * dt, y: vy.current * dt, z: dir.z * speed * dt };
       controller.computeColliderMovement(playerCol, desired, undefined, undefined, (c) => c.handle !== carBody.current?.collider(0)?.handle);
       const mv = controller.computedMovement();
+      const wasGrounded = grounded.current;
+      const fallSpeed = vy.current;
       grounded.current = controller.computedGrounded();
+      // poeira ao aterrissar de um pulo
+      if (grounded.current && !wasGrounded && fallSpeed < -6) emitFx('dust', pos.x, pos.y - 0.8, pos.z, 10);
       if (grounded.current && vy.current < 0) vy.current = -1;
       const next = { x: pos.x + mv.x, y: pos.y + mv.y, z: pos.z + mv.z };
       if (next.y < -5 && !st.interior) {
@@ -141,6 +147,14 @@ export function LocalPlayer() {
       }
       local.anim = !grounded.current ? 'jump' : mag < 0.05 ? (local.anim === 'wave' || local.anim === 'celebrate' ? local.anim : 'idle') : wantsRun ? 'run' : 'walk';
       local.mode = 'foot';
+      if (grounded.current && wantsRun) {
+        // poeira levantando atrás dos pés ao correr
+        dustAcc.current += dt * 14;
+        while (dustAcc.current > 1) {
+          dustAcc.current -= 1;
+          emitFx('dust', next.x - Math.sin(local.ry) * 0.3, next.y - 0.8, next.z - Math.cos(local.ry) * 0.3, 1, { dirX: -Math.sin(local.ry) * 0.6, dirZ: -Math.cos(local.ry) * 0.6 });
+        }
+      }
       if (grounded.current && mag > 0.1) {
         stepTimer.current -= dt * (wantsRun ? 3 : 2);
         if (stepTimer.current < 0) {
@@ -187,6 +201,8 @@ export function LocalPlayer() {
           if (now - lastCrash.current > 800) {
             lastCrash.current = now;
             sfx('crash');
+            // faíscas no ponto da batida
+            emitFx('spark', cp.x + fwd.x * 2.1 * Math.sign(s), cp.y + 0.6, cp.z + fwd.z * 2.1 * Math.sign(s), Math.min(36, 10 + Math.abs(s) * 1.2), { dirX: -fwd.x * Math.sign(s), dirZ: -fwd.z * Math.sign(s) });
             const dmg = Math.min(15, Math.round(Math.abs(s) / 2.5));
             if (rv && !rv.id.startsWith('loaner')) send({ t: 'vehicle:damage', id: rv.id, amount: dmg });
             stamina.health = Math.max(20, stamina.health - dmg);
@@ -194,6 +210,14 @@ export function LocalPlayer() {
           s = -s * 0.25;
         } else if (planned > 0.05 && actual < planned * 0.9) s *= 0.97;
         carSpeed.current = s;
+        if (Math.abs(s) > 12) {
+          dustAcc.current += dt * Math.abs(s) * 0.5;
+          while (dustAcc.current > 1) {
+            dustAcc.current -= 1;
+            const side = Math.random() < 0.5 ? -0.8 : 0.8;
+            emitFx('dust', cp.x - fwd.x * 1.6 + fwd.z * side, cp.y + 0.1, cp.z - fwd.z * 1.6 - fwd.x * side, 1, { color: '#bdb5a6' });
+          }
+        }
         const next = { x: cp.x + mv.x, y: Math.max(cp.y + mv.y, 0.05), z: cp.z + mv.z };
         cb.setNextKinematicTranslation(next);
         cb.setNextKinematicRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), local.ry));
@@ -225,6 +249,8 @@ export function LocalPlayer() {
     }
 
     // ----------------------------- câmera -----------------------------
+    // (somente no build de testes: permite posicionar a câmera livremente para capturas)
+    if (import.meta.env.VITE_E2E && (window as any).__camLock) return;
     const head = new THREE.Vector3(local.x, local.y + (driving ? 1.3 : 0.9), local.z);
     if (firstPerson) {
       const yaw = driving ? local.ry : local.cameraYaw;

@@ -3,7 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { Physics } from '@react-three/rapier';
 import { PerformanceMonitor } from '@react-three/drei';
 import { useGame, local } from '../state/store';
-import { PROFILES, type QualityLevel } from '../lib/quality';
+import { PROFILES, FX_SCALE, autoQuality, isAutoQuality, type QualityLevel } from '../lib/quality';
 import { City } from './world/City';
 import { Landmarks } from './world/Landmarks';
 import { Environment } from './world/Environment';
@@ -13,6 +13,7 @@ import { Vehicles } from './vehicles/Vehicles';
 import { Npcs } from './npc/Npcs';
 import { Interior } from './interiors/Interiors';
 import { Director } from './Director';
+import { Effects, fxBudget, emitFx } from './world/Effects';
 import { OCEAN_Z } from '@gbj/shared';
 import { updateAmbient } from '../audio/audio';
 import { getRoom } from './net/network';
@@ -60,19 +61,28 @@ export function GameCanvas() {
     setDpr((d) => Math.max(0.6, d - 0.15));
     const order: QualityLevel[] = ['high', 'medium', 'low'];
     const i = order.indexOf(useGame.getState().settings.quality);
-    if (dpr <= 0.75 && i < 2 && !localStorage.getItem('gbj.quality.manual')) useGame.getState().updateSettings({ quality: order[i + 1] });
+    if (dpr <= 0.75 && i < 2 && isAutoQuality()) useGame.getState().updateSettings({ quality: order[i + 1] });
   };
+  const upgrade = () => {
+    // no modo automático, sobe de volta até o teto do aparelho quando sobra desempenho
+    if (!isAutoQuality()) return;
+    const order: QualityLevel[] = ['low', 'medium', 'high'];
+    const cur = order.indexOf(useGame.getState().settings.quality);
+    if (dpr < prof.dpr) setDpr((d) => Math.min(prof.dpr, d + 0.15));
+    else if (cur < order.indexOf(autoQuality())) useGame.getState().updateSettings({ quality: order[cur + 1] });
+  };
+  fxBudget.scale = FX_SCALE[quality];
   return (
     <>
       <Canvas
         className="game-canvas"
-        shadows={prof.shadows}
+        shadows={prof.shadows ? 'percentage' : false}
         dpr={dpr}
         gl={{ antialias: prof.antialias, powerPreference: 'high-performance' }}
         camera={{ fov: 65, near: 0.1, far: prof.viewDistance + 400, position: [70, 6, 150] }}
-        onCreated={({ gl, scene, camera }) => { gl.setClearColor('#87ceeb'); if (import.meta.env.DEV || import.meta.env.VITE_E2E) Object.assign(window, { __gbj: { scene, camera, local, getRoom, useGame } }); }}
+        onCreated={({ gl, scene, camera }) => { gl.setClearColor('#87ceeb'); if (import.meta.env.DEV || import.meta.env.VITE_E2E) Object.assign(window, { __gbj: { scene, camera, local, getRoom, useGame, emitFx } }); }}
       >
-        <PerformanceMonitor onDecline={downgrade} flipflops={3} />
+        <PerformanceMonitor onDecline={downgrade} onIncline={upgrade} flipflops={3} />
         <Suspense fallback={null}>
           <Physics gravity={[0, -24, 0]} timeStep="vary">
             <Environment />
@@ -86,6 +96,7 @@ export function GameCanvas() {
             <LocalPlayer />
             <RemotePlayers />
             <Director />
+            <Effects />
             <AmbientAudio />
           </Physics>
         </Suspense>

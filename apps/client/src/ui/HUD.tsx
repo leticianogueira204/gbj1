@@ -110,7 +110,9 @@ function Objective() {
 function Friends() {
   useGame((s) => s.playersVersion);
   const list = [...remotePlayers.values()].filter((p) => p.role !== 'visitor');
-  if (!list.length) return null;
+  // em telas baixas (celular deitado) a lista some enquanto o botão de ação está na tela, para não cobri-lo
+  const prompt = useGame((s) => s.prompt);
+  if (!list.length || (prompt && window.innerHeight < 500)) return null;
   return (
     <div className="friends-strip">
       {list.map((p) => {

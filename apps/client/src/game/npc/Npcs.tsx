@@ -12,6 +12,10 @@ import { Character } from '../player/Character';
 import { local, useGame } from '../../state/store';
 import { PROFILES } from '../../lib/quality';
 import { STORY_LOOKS } from './npcLooks';
+import { carParts, wheelGeometry, headlightBeam } from '../vehicles/carGeometry';
+import { nightUniform } from '../world/materials';
+
+const _xAxis = new THREE.Vector3(1, 0, 0);
 
 function npcAppearance(n: NpcDef, i: number): Appearance {
   if (STORY_LOOKS[n.id]) return STORY_LOOKS[n.id];
@@ -196,16 +200,30 @@ interface Car {
 
 function Traffic({ count }: { count: number }) {
   const bodies = useRef<THREE.InstancedMesh>(null!);
-  const cabins = useRef<THREE.InstancedMesh>(null!);
   const colliders = useRef<(RapierRigidBody | null)[]>([]);
   const cars = useMemo<Car[]>(() => {
     const colors = ['#d62828', '#f77f00', '#fcbf49', '#2a9d8f', '#3a86ff', '#ffffff', '#222222', '#adb5bd'];
     return Array.from({ length: count }, (_, i) => ({ road: i % ROADS.length, t: Math.random(), dir: (i % 2 ? 1 : -1) as 1 | -1, speed: 0, max: 9 + Math.random() * 4, color: new THREE.Color(colors[i % colors.length]) }));
   }, [count]);
-  const bodyGeo = useMemo(() => new THREE.BoxGeometry(1.8, 0.7, 4).translate(0, 0.7, 0), []);
-  const cabinGeo = useMemo(() => new THREE.BoxGeometry(1.5, 0.6, 2).translate(0, 1.35, -0.2), []);
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ metalness: 0.4, roughness: 0.35 }), []);
-  const glass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#223', metalness: 0.8, roughness: 0.1 }), []);
+  const parts = useMemo(() => carParts('sedan'), []);
+  const wheelGeo = useMemo(() => wheelGeometry(parts.wheelR, 0.26), [parts]);
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ metalness: 0.45, roughness: 0.3 }), []);
+  const glass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#1d2b3a', metalness: 0.85, roughness: 0.08 }), []);
+  const trimMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2b2d31', metalness: 0.4, roughness: 0.5 }), []);
+  const wheelMat = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, color: '#9aa0a6', metalness: 0.6, roughness: 0.4 }), []);
+  const headMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#fffbe6', emissive: '#fff2b3', emissiveIntensity: 0.2 }), []);
+  const tailMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b00020', emissive: '#ff1a1a', emissiveIntensity: 0.3 }), []);
+  const beamGeo = useMemo(() => new THREE.PlaneGeometry(3.2, 6).rotateX(-Math.PI / 2).translate(0, 0.07, parts.L / 2 + 3.2), [parts]);
+  const beamMat = useMemo(() => new THREE.MeshBasicMaterial({ map: headlightBeam(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }), []);
+  const glassRef = useRef<THREE.InstancedMesh>(null!);
+  const trimRef = useRef<THREE.InstancedMesh>(null!);
+  const headRef = useRef<THREE.InstancedMesh>(null!);
+  const tailRef = useRef<THREE.InstancedMesh>(null!);
+  const beamRef = useRef<THREE.InstancedMesh>(null!);
+  const wheelRef = useRef<THREE.InstancedMesh>(null!);
+  const spins = useMemo(() => new Float32Array(count), [count]);
+  const wm = useMemo(() => new THREE.Matrix4(), []);
+  const wq = useMemo(() => new THREE.Quaternion(), []);
   const m = useMemo(() => new THREE.Matrix4(), []);
   const init = useRef(true);
   useFrame((_, dt) => {
@@ -232,8 +250,14 @@ function Traffic({ count }: { count: number }) {
       }
       const ry = Math.atan2(fx, fz);
       m.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(1, 1, 1));
-      bodies.current.setMatrixAt(i, m);
-      cabins.current.setMatrixAt(i, m);
+      for (const r of [bodies, glassRef, trimRef, headRef, tailRef, beamRef]) r.current.setMatrixAt(i, m);
+      // rodas girando conforme a velocidade
+      spins[i] += (c.speed * dt) / parts.wheelR;
+      parts.wheels.forEach(([wx, wy, wz], k) => {
+        wq.setFromAxisAngle(_xAxis, spins[i]);
+        wm.makeRotationFromQuaternion(wq).setPosition(wx, wy, wz).premultiply(m);
+        wheelRef.current.setMatrixAt(i * 4 + k, wm);
+      });
       if (init.current) bodies.current.setColorAt(i, c.color);
       const rb = colliders.current[i];
       if (rb) {
@@ -242,14 +266,23 @@ function Traffic({ count }: { count: number }) {
       }
     });
     init.current = false;
-    bodies.current.instanceMatrix.needsUpdate = true;
-    cabins.current.instanceMatrix.needsUpdate = true;
+    for (const r of [bodies, glassRef, trimRef, headRef, tailRef, beamRef, wheelRef]) r.current.instanceMatrix.needsUpdate = true;
+    const night = nightUniform.value;
+    headMat.emissiveIntensity = 0.2 + night * 3;
+    tailMat.emissiveIntensity = 0.3 + night * 1.5;
+    beamMat.opacity = Math.max(0, night - 0.2) * 0.7;
+    beamRef.current.visible = beamMat.opacity > 0.01;
     if (bodies.current.instanceColor) bodies.current.instanceColor.needsUpdate = true;
   });
   return (
     <>
-      <instancedMesh ref={bodies} args={[bodyGeo, mat, count]} frustumCulled={false} castShadow />
-      <instancedMesh ref={cabins} args={[cabinGeo, glass, count]} frustumCulled={false} />
+      <instancedMesh ref={bodies} args={[parts.body, mat, count]} frustumCulled={false} castShadow />
+      <instancedMesh ref={glassRef} args={[parts.glass, glass, count]} frustumCulled={false} />
+      <instancedMesh ref={trimRef} args={[parts.trim, trimMat, count]} frustumCulled={false} />
+      <instancedMesh ref={headRef} args={[parts.head, headMat, count]} frustumCulled={false} />
+      <instancedMesh ref={tailRef} args={[parts.tail, tailMat, count]} frustumCulled={false} />
+      <instancedMesh ref={wheelRef} args={[wheelGeo, wheelMat, count * 4]} frustumCulled={false} />
+      <instancedMesh ref={beamRef} args={[beamGeo, beamMat, count]} frustumCulled={false} renderOrder={2} />
       {cars.map((_, i) => (
         <RigidBody key={i} ref={(r) => { colliders.current[i] = r; }} type="kinematicPosition" colliders={false} position={[0, -700, 0]}>
           <CuboidCollider args={[0.9, 0.7, 2]} position={[0, 0.7, 0]} />

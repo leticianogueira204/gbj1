@@ -99,7 +99,7 @@ export const useGame = create<GameStore>((set, get) => ({
   timeOfDay: 9,
   weather: 'sun',
   forcedWeather: null,
-  settings: { music: 0.6, sfx: 0.8, ambient: 0.6, camSensitivity: 1, quality: detectQuality(), showFps: false, ...savedSettings },
+  settings: { music: 0.6, sfx: 0.8, ambient: 0.6, camSensitivity: 1, showFps: false, ...savedSettings, quality: detectQuality() },
   playersVersion: 0,
 
   set: (p) => {

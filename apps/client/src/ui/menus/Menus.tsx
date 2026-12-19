@@ -13,7 +13,9 @@ import { api } from '../../lib/api';
 import { drawMap } from '../mapDraw';
 import { sfx } from '../../audio/audio';
 import { startJob, jobState } from '../../game/Director';
-import { PROFILES, type QualityLevel } from '../../lib/quality';
+import { PROFILES, autoQuality, isAutoQuality, type QualityLevel } from '../../lib/quality';
+
+const QUALITY_NAMES: Record<QualityLevel, string> = { low: 'Leve', medium: 'Média', high: 'Alta' };
 import { disconnect } from '../../game/net/network';
 import { storeSession } from '../../lib/api';
 
@@ -449,6 +451,7 @@ function SettingsMenu() {
   const s = useGame((st) => st.settings);
   const up = useGame((st) => st.updateSettings);
   const save = useGame((st) => st.save);
+  const [auto, setAuto] = useState(isAutoQuality());
   const logout = async () => {
     await disconnect();
     storeSession(null);
@@ -467,10 +470,12 @@ function SettingsMenu() {
       </label>
       <h4>Qualidade gráfica</h4>
       <div className="chips">
+        <button className={auto ? 'on' : ''} onClick={() => { localStorage.removeItem('gbj.quality.manual'); setAuto(true); up({ quality: autoQuality() }); }}>Automático</button>
         {(Object.keys(PROFILES) as QualityLevel[]).map((q) => (
-          <button key={q} className={s.quality === q ? 'on' : ''} onClick={() => { localStorage.setItem('gbj.quality.manual', '1'); up({ quality: q }); }}>{{ low: 'Leve', medium: 'Média', high: 'Alta' }[q]}</button>
+          <button key={q} className={!auto && s.quality === q ? 'on' : ''} onClick={() => { localStorage.setItem('gbj.quality.manual', '1'); setAuto(false); up({ quality: q }); }}>{QUALITY_NAMES[q]}</button>
         ))}
       </div>
+      {auto && <p className="muted small">O jogo escolheu "{QUALITY_NAMES[s.quality]}" para este aparelho e ajusta sozinho se ficar lento.</p>}
       <label className="check"><input type="checkbox" checked={s.showFps} onChange={(e) => up({ showFps: e.target.checked })} /> Mostrar FPS</label>
       <h4>Instalar o jogo</h4>
       <p className="muted small">Android/Chrome: menu ⋮ → "Instalar app". iPhone/Safari: botão Compartilhar → "Adicionar à Tela de Início".</p>
