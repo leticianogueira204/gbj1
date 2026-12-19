@@ -260,6 +260,7 @@ export const MAIN_MISSIONS: Mission[] = [
     objective: 'Chegar ao abrigo antes que a tempestade aperte e recuperar 3 lanternas.',
     location: 'boathouse', unlock: { requires: ['M12'] },
     steps: [
+      goto('m13-0', 'Dê uma volta pela margem da Lagoa', 'boathouse', 12, 60, 20),
       { kind: 'shelter', id: 'm13-a', text: 'Abrigue-se no Clube de Remo!', ...at('boathouse'), timeLimit: 45, weather: 'storm' },
       {
         kind: 'collect', id: 'm13-b', text: 'Recupere as lanternas espalhadas pelo vento (3)',
@@ -637,7 +638,7 @@ export const SIDE_MISSIONS: Mission[] = [
     location: 'beach', unlock: { requires: ['M21'] },
     steps: [
       {
-        kind: 'race', id: 's13-a', text: 'Volta pela cidade', vehicle: 'car', timeLimit: 240,
+        kind: 'race', id: 's13-a', text: 'Volta pela cidade', vehicle: 'car', timeLimit: 330,
         checkpoints: [{ x: 150, z: 352 }, { x: 440, z: 40 }, { x: 440, z: -450 }, { x: -150, z: -450 }, { x: -560, z: -100 }, { x: -560, z: 352 }, { x: 0, z: 352 }],
       },
     ],

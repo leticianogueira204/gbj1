@@ -33,14 +33,18 @@ Entre como `admin` para criar as contas dos jogadores (usuário + senha + nome d
 - Controlador de física recriado de forma insegura no modo de desenvolvimento.
 - Distância para entrar no carro era menor que a distância em que ele aparece.
 
+## Tópico 4 (19/12/2026)
+- Campanha inteira (40 missões) jogada por teste automático em `apps/server/test/campaign.test.ts`, conferindo tempos de corrida, entrega e abrigo.
+- Testes de integração para visita à casa, garagem (pintura, rodas, conserto, empréstimo), trabalhos, diárias, fliperama e trenzinho no capítulo 5.
+- Minigames testados no navegador (celular e computador); música e efeitos novos sem erros no console.
+
 ## Ainda não testado no navegador
-- Minigames, trem e bondinho, garagem (pintura, rodas, empréstimo), trabalhos e diárias pela interface (a lógica do servidor está testada).
+- Viagem de trem e bondinho pela interface (o servidor está testado, inclusive a viagem completa no capítulo 5).
 - Desempenho em celular real (o teste usou render por software, ~17 FPS).
 
 ## Pendências conhecidas
 - Supabase: `SupabaseStore` e migrações escritos, mas não testados contra um projeto real (precisa de autorização para configurar).
 - Deploy (Vercel + servidor Node) não configurado (precisa de autorização).
-- Visitar a casa dos amigos ainda não implementado (cada um vê só a própria casa).
 - Vida e energia são mecânicas locais do cliente.
 - Reset pelo admin com o jogador online pode ser sobrescrito pelo autosave da sala.
 

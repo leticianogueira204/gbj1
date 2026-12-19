@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { RigidBody, CapsuleCollider, CuboidCollider, useRapier, type RapierRigidBody } from '@react-three/rapier';
-import { runSpeed, WALK_SPEED, characterById, vehicleById } from '@gbj/shared';
+import { runSpeed, WALK_SPEED, characterById, vehicleById, BEACH_Z } from '@gbj/shared';
 import { useGame, input, local } from '../../state/store';
 import { Character } from './Character';
 import { shirtLabelFor } from './labels';
@@ -158,7 +158,7 @@ export function LocalPlayer() {
       if (grounded.current && mag > 0.1) {
         stepTimer.current -= dt * (wantsRun ? 3 : 2);
         if (stepTimer.current < 0) {
-          sfx('step');
+          sfx(local.z > BEACH_Z ? 'stepSand' : 'step');
           stepTimer.current = 1;
         }
       }
@@ -317,6 +317,7 @@ export function enterVehicle(id: string) {
   }
   useGame.setState({ vehicle: id });
   sfx('door');
+  setTimeout(() => sfx('start'), 250);
 }
 
 export function exitVehicle() {

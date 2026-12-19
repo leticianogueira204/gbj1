@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { npcById, characterById } from '@gbj/shared';
+import { npcById, characterById, missionById } from '@gbj/shared';
 import { useGame } from '../state/store';
 import { missionStep } from '../game/net/network';
 import { sfx } from '../audio/audio';
-import { Coins, Sparkles, Star, Trophy } from 'lucide-react';
+import { Coins, Sparkles, Star, Trophy, X } from 'lucide-react';
 import { CURRENCY } from '@gbj/shared';
 import { currentStep } from '../game/Director';
 
@@ -128,12 +128,22 @@ export function Puzzle() {
       useGame.setState({ puzzle: null });
     }
   }, [save, p]);
+  // pistas: o que foi coletado nas etapas anteriores da mesma missão (para não precisar decorar)
+  const clues = useMemo(() => {
+    const m = p ? missionById(p.missionId) : undefined;
+    if (!m) return [] as string[];
+    const idx = m.steps.findIndex((s) => s.id === p!.stepId);
+    return m.steps.slice(0, Math.max(0, idx)).flatMap((s) => (s.kind === 'collect' ? s.items.map((i) => i.label) : []));
+  }, [p?.missionId, p?.stepId]);
   if (!p) return null;
   return (
     <div className="modal">
       <div className="panel puzzle">
         <h2>🧩 Enigma</h2>
         <p className="question">{p.question}</p>
+        {clues.length > 0 && (
+          <div className="clues"><small>Pistas que você encontrou:</small>{clues.map((c) => <span key={c} className="tag">{c}</span>)}</div>
+        )}
         {p.hints.slice(0, hints).map((h, i) => (
           <p key={i} className="hint-line">💡 {h}</p>
         ))}
@@ -159,106 +169,229 @@ export function Puzzle() {
 
 /* ------------------------------ Minigames ------------------------------ */
 
-/** Pixel Corredor: corredor infinito — toque para pular os obstáculos. */
+const SHIRTS: Record<string, [string, string]> = { g: ['#16161d', '#f2c14e'], b: ['#d62828', '#111'], j: ['#e63946', '#fff'] };
+function readBest(key: string) { try { return Number(localStorage.getItem(`gbj-best-${key}`)) || 0; } catch { return 0; } }
+function writeBest(key: string, v: number) { try { localStorage.setItem(`gbj-best-${key}`, String(v)); } catch { /* sem storage */ } }
+
+/** Pixel Corredor: corredor no calçadão. Toque para pular (toque de novo no ar = pulo duplo), pegue moedas e desvie dos obstáculos. */
 function ArcadeRunner({ target, onEnd }: { target: number; onEnd: (score: number) => void }) {
   const ref = useRef<HTMLCanvasElement>(null!);
   const [score, setScore] = useState(0);
   const [over, setOver] = useState(false);
+  const [run, setRun] = useState(0);
+  const [best, setBest] = useState(() => readBest('arcade'));
   const jump = useRef(false);
+  const character = useGame((s) => s.save?.character ?? 'g');
   useEffect(() => {
     const c = ref.current, g = c.getContext('2d')!;
-    let y = 0, vy = 0, sc = 0, speed = 220, raf = 0, last = performance.now(), alive = true;
-    const obs: { x: number; w: number; h: number }[] = [];
-    let spawn = 1;
-    const loop = (t: number) => {
-      const dt = Math.min(0.05, (t - last) / 1000);
-      last = t;
-      if (jump.current && y === 0) { vy = 420; sfx('jump'); }
-      jump.current = false;
-      vy -= 1100 * dt;
-      y = Math.max(0, y + vy * dt);
-      if (y === 0) vy = 0;
-      spawn -= dt;
-      if (spawn < 0) {
-        obs.push({ x: c.width + 20, w: 18 + Math.random() * 18, h: 22 + Math.random() * 26 });
-        spawn = 0.8 + Math.random() * 0.9 - Math.min(0.4, sc / 3000);
+    const W = c.width, H = c.height, GROUND = H - 34;
+    const [shirt, trim] = SHIRTS[character] ?? SHIRTS.g;
+    let y = 0, vy = 0, sc = 0, bonus = 0, speed = 230, raf = 0, last = performance.now(), alive = true, jumps = 0, dist = 0;
+    const obs: { x: number; kind: 'cone' | 'ball' | 'cart'; w: number; h: number }[] = [];
+    const coins: { x: number; y: number; got: boolean }[] = [];
+    const pops: { x: number; y: number; t: number }[] = [];
+    let spawn = 1.1, coinT = 0.6, started = false;
+    const hills = (off: number, base: number, amp: number, color: string, k: number) => {
+      g.fillStyle = color; g.beginPath(); g.moveTo(0, H);
+      for (let x = 0; x <= W; x += 8) {
+        const u = (x + off) * k;
+        g.lineTo(x, base - amp * Math.max(0, Math.sin(u) * 0.6 + Math.sin(u * 2.3 + 1) * 0.4) - (Math.sin(u * 0.37) > 0.82 ? amp * 0.9 : 0));
       }
-      speed += dt * 6;
+      g.lineTo(W, H); g.fill();
+    };
+    const loop = (t: number) => {
+      let dt = Math.min(0.05, (t - last) / 1000);
+      last = t;
+      if (!started) { if (jump.current) { started = true; jump.current = false; } dt = 0; }
+      if (jump.current && jumps < 2) { vy = jumps ? 380 : 440; jumps++; sfx('jump'); }
+      jump.current = false;
+      vy -= 1250 * dt;
+      y = Math.max(0, y + vy * dt);
+      if (y === 0) { vy = 0; jumps = 0; }
+      spawn -= dt; coinT -= dt;
+      if (spawn < 0) {
+        const r = Math.random();
+        const kind = sc > 150 && r < 0.25 ? 'cart' : r < 0.6 ? 'cone' : 'ball';
+        obs.push(kind === 'cone' ? { x: W + 20, kind, w: 18, h: 26 } : kind === 'ball' ? { x: W + 20, kind, w: 22, h: 22 } : { x: W + 20, kind, w: 40, h: 30 });
+        spawn = 0.85 + Math.random() * 0.9 - Math.min(0.35, sc / 3000);
+      }
+      if (coinT < 0) {
+        const n = 3 + Math.floor(Math.random() * 3), cy = GROUND - 30 - Math.random() * 70;
+        for (let i = 0; i < n; i++) coins.push({ x: W + 30 + i * 24, y: cy, got: false });
+        coinT = 1.6 + Math.random() * 1.6;
+      }
+      speed += dt * 7;
+      dist += speed * dt;
       sc += dt * 30;
       for (const o of obs) o.x -= speed * dt;
-      while (obs.length && obs[0].x < -40) obs.shift();
-      const px = 60, py = c.height - 30 - y;
-      for (const o of obs) if (px + 18 > o.x && px < o.x + o.w && py > c.height - 30 - o.h) alive = false;
-      // desenho
-      g.fillStyle = '#10002b'; g.fillRect(0, 0, c.width, c.height);
-      g.fillStyle = '#3c096c'; for (let i = 0; i < 20; i++) g.fillRect((i * 53 - (t / 20) % 53), 40 + (i % 3) * 20, 2, 2);
-      g.fillStyle = '#7b2cbf'; g.fillRect(0, c.height - 30, c.width, 30);
-      g.fillStyle = '#00f5d4'; g.fillRect(px, py - 24, 18, 24);
-      g.fillStyle = '#fee440'; g.fillRect(px + 10, py - 20, 4, 4);
-      g.fillStyle = '#f15bb5'; for (const o of obs) g.fillRect(o.x, c.height - 30 - o.h, o.w, o.h);
-      g.fillStyle = '#fff'; g.font = 'bold 18px monospace'; g.fillText(`${Math.floor(sc)} / ${target}`, 10, 24);
-      setScore(Math.floor(sc));
+      for (const k of coins) k.x -= speed * dt;
+      while (obs.length && obs[0].x < -60) obs.shift();
+      while (coins.length && coins[0].x < -20) coins.shift();
+      const px = 70, py = GROUND - y;
+      for (const o of obs) if (px + 14 > o.x + 3 && px - 4 < o.x + o.w - 3 && py > GROUND - o.h + 3) alive = false;
+      for (const k of coins) if (!k.got && Math.abs(k.x - (px + 5)) < 16 && Math.abs(k.y - (py - 16)) < 20) { k.got = true; bonus += 10; pops.push({ x: k.x, y: k.y, t: 0 }); sfx('coin'); }
+      const total = Math.floor(sc) + bonus;
+      // céu de fim de tarde
+      const sky = g.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, '#3a0ca3'); sky.addColorStop(0.55, '#f72585'); sky.addColorStop(0.85, '#ffb703');
+      g.fillStyle = sky; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#ffd166'; g.beginPath(); g.arc(W * 0.78, GROUND - 60, 26, 0, Math.PI * 2); g.fill();
+      hills(dist * 0.08, GROUND - 40, 70, '#5a189a', 0.012);
+      hills(dist * 0.2 + 300, GROUND - 14, 46, '#3c096c', 0.02);
+      // mar e areia
+      g.fillStyle = '#1d6fa3'; g.fillRect(0, GROUND - 14, W, 8);
+      g.fillStyle = '#f4dca0'; g.fillRect(0, GROUND - 6, W, 6);
+      // calçadão de ondas
+      g.fillStyle = '#f8f9fa'; g.fillRect(0, GROUND, W, H - GROUND);
+      g.strokeStyle = '#212529'; g.lineWidth = 4; g.beginPath();
+      const ph = dist % 40;
+      for (let row = 0; row < 2; row++) {
+        const yy = GROUND + 10 + row * 13;
+        g.moveTo(-ph - 40, yy);
+        for (let x = -ph - 40; x < W + 40; x += 40) { g.quadraticCurveTo(x + 10, yy - 7, x + 20, yy); g.quadraticCurveTo(x + 30, yy + 7, x + 40, yy); }
+      }
+      g.stroke();
+      // moedas
+      for (const k of coins) if (!k.got) {
+        const sx = Math.abs(Math.sin(t / 160 + k.x / 30));
+        g.fillStyle = '#ffd60a'; g.beginPath(); g.ellipse(k.x, k.y, 7 * sx + 1.5, 8, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#fff3b0'; g.fillRect(k.x - 1, k.y - 4, 2, 5);
+      }
+      // obstáculos
+      for (const o of obs) {
+        const top = GROUND - o.h;
+        if (o.kind === 'cone') {
+          g.fillStyle = '#ff7b00'; g.beginPath(); g.moveTo(o.x + o.w / 2, top); g.lineTo(o.x + o.w, GROUND); g.lineTo(o.x, GROUND); g.fill();
+          g.fillStyle = '#fff'; g.fillRect(o.x + 5, top + 12, o.w - 10, 4);
+        } else if (o.kind === 'ball') {
+          const cx = o.x + 11, cy = GROUND - 11;
+          g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, 11, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#e63946'; g.beginPath(); g.arc(cx, cy, 11, t / 200, t / 200 + Math.PI / 2); g.lineTo(cx, cy); g.fill();
+          g.fillStyle = '#06d6a0'; g.beginPath(); g.arc(cx, cy, 11, t / 200 + Math.PI, t / 200 + Math.PI * 1.5); g.lineTo(cx, cy); g.fill();
+        } else {
+          g.fillStyle = '#2a9d8f'; g.fillRect(o.x, top + 4, o.w, o.h - 12);
+          g.fillStyle = '#e9c46a'; g.fillRect(o.x - 2, top, o.w + 4, 6);
+          g.fillStyle = '#264653'; g.beginPath(); g.arc(o.x + 9, GROUND - 5, 5, 0, 7); g.arc(o.x + o.w - 9, GROUND - 5, 5, 0, 7); g.fill();
+        }
+      }
+      // corredor (camisa do personagem)
+      const legs = y > 0 ? 0 : Math.sin(t / 55) * 4;
+      g.fillStyle = '#1b1035'; g.fillRect(px + legs * 0.5, py - 10, 4, 10); g.fillRect(px + 7 - legs * 0.5, py - 10, 4, 10);
+      g.fillStyle = shirt; g.fillRect(px - 2, py - 24, 15, 15);
+      g.fillStyle = trim; g.fillRect(px - 2, py - 18, 15, 3);
+      g.fillStyle = '#c68b59'; g.fillRect(px, py - 34, 11, 10);
+      g.fillStyle = '#1b1035'; g.fillRect(px - 1, py - 36, 13, 4); g.fillRect(px + 8, py - 31, 2, 2);
+      // efeitos de moeda
+      for (const p of pops) { p.t += dt; g.globalAlpha = Math.max(0, 1 - p.t * 2); g.fillStyle = '#fff'; g.font = 'bold 14px Rubik, sans-serif'; g.fillText('+10', p.x - 10, p.y - p.t * 40); }
+      g.globalAlpha = 1;
+      while (pops.length && pops[0].t > 0.5) pops.shift();
+      // placar
+      g.fillStyle = 'rgba(16,0,43,.55)'; g.fillRect(8, 8, 150, 30);
+      g.fillStyle = total >= target ? '#06d6a0' : '#fff'; g.font = 'bold 18px Rubik, sans-serif'; g.fillText(`${total} / ${target}`, 16, 29);
+      if (!started && Math.floor(t / 450) % 2 === 0) { g.textAlign = 'center'; g.font = 'bold 24px Rubik, sans-serif'; g.fillStyle = '#1b1035'; g.fillText('Toque para começar!', W / 2 + 2, H / 2 - 18); g.fillStyle = '#fff'; g.fillText('Toque para começar!', W / 2, H / 2 - 20); g.textAlign = 'start'; }
+      setScore(total);
       if (alive) raf = requestAnimationFrame(loop);
-      else { setOver(true); sfx('error'); }
+      else {
+        setOver(true); sfx(total >= target ? 'win' : 'error');
+        if (total > readBest('arcade')) { writeBest('arcade', total); setBest(total); }
+      }
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [target]);
+  }, [target, run, character]);
   return (
-    <div className="minigame" onPointerDown={() => (jump.current = true)} onKeyDown={() => (jump.current = true)} tabIndex={0}>
-      <canvas ref={ref} width={480} height={220} />
+    <div className="minigame" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) jump.current = true; }} onKeyDown={(e) => { if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); jump.current = true; } }} tabIndex={0} autoFocus>
+      <canvas ref={ref} width={560} height={230} />
       {over ? (
-        <div className="row">
-          <b>Fim de jogo! {score} pontos {score >= target ? '🏆' : ''}</b>
+        <div className="row mg-end">
+          <b>Fim de jogo! {score} pontos {score >= target ? '🏆' : ''}{best ? ` · recorde ${best}` : ''}</b>
+          <button className="btn" onClick={() => { setOver(false); setScore(0); setRun((r) => r + 1); }}>Jogar de novo</button>
           <button className="btn primary" onClick={() => onEnd(score)}>Concluir</button>
         </div>
       ) : (
-        <p>Toque na tela (ou espaço) para pular!</p>
+        <p className="small">Toque para pular, toque de novo no ar para o pulo duplo. Moedas valem +10!</p>
       )}
     </div>
   );
 }
 
-/** Futevôlei / Embaixadinhas: toque quando a bola estiver na zona brilhante. */
+/** Futevôlei / Embaixadinhas: toque quando a bola estiver na faixa verde. */
 function KeepyUppy({ target, onEnd, label }: { target: number; onEnd: (score: number) => void; label: string }) {
   const [hits, setHits] = useState(0);
   const [over, setOver] = useState(false);
+  const [run, setRun] = useState(0);
+  const [miss, setMiss] = useState(0);
+  const key = label === 'Toques' ? 'footvolley' : 'keepy';
+  const [best, setBest] = useState(() => readBest(key));
   const ball = useRef<HTMLDivElement>(null!);
-  const state = useRef({ y: 0, vy: 0, t: performance.now() });
+  const hitsRef = useRef(0);
+  const state = useRef({ y: 0, vy: 0, x: 50, vx: 0, rot: 0, t: performance.now(), started: false });
+  const [started, setStarted] = useState(false);
   useEffect(() => {
     let raf = 0;
-    state.current = { y: 10, vy: 0, t: performance.now() };
+    hitsRef.current = 0;
+    state.current = { y: 42, vy: 0, x: 50, vx: 0, rot: 0, t: performance.now(), started: false };
+    setStarted(false);
     const loop = (t: number) => {
       const s = state.current;
       const dt = Math.min(0.05, (t - s.t) / 1000);
       s.t = t;
-      s.vy += (160 + hits * 4) * dt;
+      if (!s.started) {
+        s.y = 42 + Math.sin(t / 300) * 3;
+        if (ball.current) ball.current.style.top = `${s.y}%`;
+        raf = requestAnimationFrame(loop);
+        return;
+      }
+      s.vy += (150 + Math.min(14, hitsRef.current) * 6) * dt;
       s.y += s.vy * dt;
-      if (ball.current) ball.current.style.top = `${s.y}%`;
-      if (s.y > 95) { setOver(true); sfx('error'); return; }
+      s.x = Math.min(88, Math.max(12, s.x + s.vx * dt));
+      if (s.x <= 12 || s.x >= 88) s.vx *= -1;
+      s.rot += s.vx * dt * 8;
+      if (ball.current) { ball.current.style.top = `${s.y}%`; ball.current.style.left = `${s.x}%`; ball.current.style.transform = `translate(-50%, -50%) rotate(${s.rot}deg)`; }
+      if (s.y > 95) {
+        setOver(true); sfx('error');
+        if (hitsRef.current > readBest(key)) { writeBest(key, hitsRef.current); setBest(hitsRef.current); }
+        return;
+      }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [over]);
-  const tap = () => {
-    if (over) return;
+  }, [run, key]);
+  const tap = (e: React.PointerEvent) => {
+    if (over || (e.target as HTMLElement).closest('button')) return;
     const s = state.current;
-    if (s.y > 62 && s.y < 92) {
-      s.vy = -95 - Math.random() * 15;
-      setHits((h) => h + 1);
-      sfx('coin');
+    if (!s.started) { s.started = true; s.vy = -60; setStarted(true); sfx('click'); return; }
+    if (s.y > 60 && s.y < 93) {
+      // quanto mais perto do centro da faixa, mais alto e reto
+      const perfect = Math.abs(s.y - 77) < 6;
+      s.vy = -(perfect ? 112 : 96) - Math.random() * 10;
+      s.vx = perfect ? s.vx * 0.5 : (Math.random() - 0.5) * 40;
+      hitsRef.current += 1;
+      setHits(hitsRef.current);
+      sfx('kick'); if (perfect) sfx('pickup');
+      if (hitsRef.current === target) sfx('win');
+    } else {
+      setMiss((m) => m + 1);
     }
   };
   return (
     <div className="minigame keepy" onPointerDown={tap}>
-      <div className="field">
-        <div className="zone" />
+      <div className={`field ${miss % 2 ? 'shake' : ''}`} key={miss}>
+        <div className="zone"><span /></div>
         <div ref={ball} className="ball">⚽</div>
+        <div className="mg-score">{hits} / {target}</div>
+        {!started && !over && <div className="mg-start">Toque para começar!</div>}
       </div>
-      <b>{label}: {hits} / {target}</b>
-      {over && <button className="btn primary" onClick={() => onEnd(hits)}>Concluir</button>}
-      {!over && <p>Toque quando a bola estiver na faixa verde!</p>}
+      {over ? (
+        <div className="row mg-end">
+          <b>{label}: {hits} {hits >= target ? '🏆' : ''}{best ? ` · recorde ${best}` : ''}</b>
+          <button className="btn" onClick={() => { setOver(false); setHits(0); setRun((r) => r + 1); }}>Jogar de novo</button>
+          <button className="btn primary" onClick={() => onEnd(hits)}>Concluir</button>
+        </div>
+      ) : (
+        <p className="small">Toque quando a bola estiver na faixa verde. No meio da faixa o toque sai perfeito!</p>
+      )}
     </div>
   );
 }
@@ -271,11 +404,11 @@ export function Minigame() {
     useGame.setState({ minigame: null });
   };
   return (
-    <div className="modal">
-      <div className="panel">
+    <div className="modal mg-modal">
+      <div className="panel mg-panel">
         <h2>{mg.game === 'arcade-runner' ? '🕹️ Pixel Corredor' : mg.game === 'footvolley' ? '🏐 Futevôlei' : '⚽ Embaixadinhas'}</h2>
         {mg.game === 'arcade-runner' ? <ArcadeRunner target={mg.target} onEnd={end} /> : <KeepyUppy target={mg.target} onEnd={end} label={mg.game === 'footvolley' ? 'Toques' : 'Embaixadinhas'} />}
-        <button className="btn ghost" onClick={() => useGame.setState({ minigame: null })}>Sair</button>
+        <button className="mg-close" aria-label="Sair do jogo" onClick={() => useGame.setState({ minigame: null })}><X size={20} /></button>
       </div>
     </div>
   );

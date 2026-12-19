@@ -306,7 +306,6 @@ function LentToMe() {
           </button>
         ))}
       </div>
-      <p className="muted small">O dono precisa estar online para você chamar o veículo.</p>
     </div>
   );
 }

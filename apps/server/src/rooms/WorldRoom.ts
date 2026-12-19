@@ -220,7 +220,7 @@ export class WorldRoom extends Room<WorldState> {
           out = await this.game.equip(s.save, msg.appearance);
           p.appearance = JSON.stringify(s.save.appearance);
           break;
-        case 'vehicle:spawn': this.spawnVehicle(s, p, msg.id); break;
+        case 'vehicle:spawn': await this.spawnVehicle(s, p, msg.id); break;
         case 'vehicle:paint': out = await this.game.paintVehicle(s.save, msg.id, msg.color); this.syncVehicle(msg.id, s); break;
         case 'vehicle:wheels': out = await this.game.wheelsVehicle(s.save, msg.id, msg.style); this.syncVehicle(msg.id, s); break;
         case 'vehicle:repair': out = await this.game.repairVehicle(s.save, msg.id); this.syncVehicle(msg.id, s); break;
@@ -372,7 +372,7 @@ export class WorldRoom extends Room<WorldState> {
     }
   }
 
-  private spawnVehicle(s: Session, p: PlayerState, id: string) {
+  private async spawnVehicle(s: Session, p: PlayerState, id: string) {
     let vid = id;
     let model: string;
     let color: string;
@@ -390,6 +390,15 @@ export class WorldRoom extends Room<WorldState> {
         for (const other of this.sessions.values()) {
           const v = other.save.vehicles.find((v) => v.id === id && v.lentTo === s.claims.sub);
           if (v) lent = v;
+        }
+        // dono fora do jogo: procura no banco (o empréstimo vale mesmo com o amigo offline)
+        if (!lent) {
+          const users = (await WorldRoom.store.listUsers()).filter((u) => u.groupId === this.groupId && u.role === 'player' && u.id !== s.claims.sub);
+          for (const u of users) {
+            const sv = await WorldRoom.store.loadSave(u.id).catch(() => null);
+            const v = sv?.vehicles.find((v) => v.id === id && v.lentTo === s.claims.sub);
+            if (v) { lent = v; break; }
+          }
         }
       }
       const v = own ?? lent;

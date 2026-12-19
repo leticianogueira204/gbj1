@@ -156,7 +156,7 @@ export function advanceStep(mission: Mission, prog: MissionProgress, stepId: str
       const score = input.score ?? 0;
       if (score < step.target) return { ok: false, error: `Faça pelo menos ${step.target} pontos` };
       // anti-trapaça simples: cada ponto leva tempo mínimo
-      const minMs = step.target * (step.game === 'arcade-runner' ? 20 : 400);
+      const minMs = step.target * (step.game === 'arcade-runner' ? 12 : 400);
       if (ctx.now - p.stepStartedAt < minMs) return { ok: false, error: 'Pontuação impossível' };
       stepDone = true;
       break;

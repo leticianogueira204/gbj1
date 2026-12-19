@@ -231,7 +231,8 @@ export class GameService {
     if (to && !groupUserIds.includes(to)) throw new GameError('Só é possível emprestar para os amigos do grupo');
     v.lentTo = to;
     await this.store.writeSave(save);
-    return [{ t: 'notify', kind: 'info', text: to ? 'Veículo emprestado!' : 'Veículo devolvido à sua garagem' } as ServerMsg];
+    // envia o save para a garagem mostrar na hora para quem está emprestado
+    return [{ t: 'notify', kind: 'info', text: to ? 'Veículo emprestado!' : 'Veículo devolvido à sua garagem' } as ServerMsg, { t: 'save', save } as ServerMsg];
   }
 
   /* ----------------------------- Trabalhos e multas ----------------------------- */
@@ -308,7 +309,7 @@ export class GameService {
   /** Pontuação de minigame fora de missão (conta para diárias). Validação de plausibilidade por tempo. */
   async minigameScore(save: PlayerSave, game: string, score: number, startedAt: number, now = Date.now()) {
     const s = Math.max(0, Math.floor(Number(score) || 0));
-    const minMs = s * (game === 'arcade-runner' ? 20 : 400);
+    const minMs = s * (game === 'arcade-runner' ? 12 : 400);
     if (now - startedAt < minMs || now - startedAt > 3600_000) throw new GameError('Pontuação inválida');
     if (game === 'arcade-runner') this.bumpDaily(save, 'minigame', s);
     const key = `best:${game}`;

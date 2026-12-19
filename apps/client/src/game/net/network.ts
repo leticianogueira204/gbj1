@@ -100,6 +100,7 @@ function wire(r: Room) {
   r.onMessage('notify', (m: Extract<ServerMsg, { t: 'notify' }>) => {
     g().notify(m.kind, m.text);
     if (m.kind === 'error' || m.kind === 'warn') sfx('error');
+    else if (m.kind === 'success') sfx('notify');
   });
   r.onMessage('tx', (m: Extract<ServerMsg, { t: 'tx' }>) => {
     const save = g().save;
@@ -137,7 +138,9 @@ function wire(r: Room) {
   });
   r.onMessage('correct', (m: Extract<ServerMsg, { t: 'correct' }>) => {
     local.teleport = { x: m.x, y: m.y + 0.5, z: m.z };
-    g().notify('warn', m.reason);
+    const travel = /viagem/i.test(m.reason);
+    g().notify(travel ? 'success' : 'warn', m.reason);
+    if (travel) sfx('whoosh');
   });
 
   const $: any = getStateCallbacks(r);

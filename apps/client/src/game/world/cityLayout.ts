@@ -3,7 +3,19 @@
  * prédios, casas, árvores, postes. Usado para render (instancing) e colisão.
  */
 import { ROADS, POIS, HILLS, DISTRICTS, OCEAN_Z, BEACH_Z, districtAt, type DistrictId } from '@gbj/shared';
-import { NPCS } from '@gbj/shared';
+import { NPCS, ALL_MISSIONS } from '@gbj/shared';
+
+/** pontos onde as missões pedem para o jogador pisar: nunca pode ter prédio em cima */
+const MISSION_SPOTS: { x: number; z: number }[] = ALL_MISSIONS.flatMap((m) =>
+  m.steps.flatMap((s) =>
+    s.kind === 'collect' ? s.items
+      : s.kind === 'race' ? s.checkpoints
+        : s.kind === 'deliver' ? [s.from, s.to]
+          : s.kind === 'goto' || s.kind === 'shelter' ? [{ x: s.x, z: s.z }]
+            : []),
+);
+const overSpot = (b: { x: number; z: number; w: number; d: number }) =>
+  MISSION_SPOTS.some((p) => Math.abs(p.x - b.x) < b.w / 2 + 4 && Math.abs(p.z - b.z) < b.d / 2 + 4);
 
 export interface Building {
   x: number;
@@ -143,7 +155,7 @@ export function generateCity(seed = 1977) {
     const a = r() * Math.PI * 2;
     trees.push({ x: LAGOON.x + Math.cos(a) * (LAGOON.r + 8), z: LAGOON.z + Math.sin(a) * (LAGOON.r + 8), s: 0.9 + r() * 0.5, palm: r() < 0.5 });
   }
-  return { buildings, trees: trees.filter((t) => !nearRoad(t.x, t.z, 0.5)), lamps };
+  return { buildings: buildings.filter((b) => !overSpot(b)), trees: trees.filter((t) => !nearRoad(t.x, t.z, 0.5)), lamps };
 }
 
 /** altura do terreno (morros em forma de sino) */

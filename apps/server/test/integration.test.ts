@@ -9,11 +9,12 @@ import { join } from 'node:path';
 import { Client, type Room } from 'colyseus.js';
 import { FileStore } from '../src/persistence/fileStore';
 import { startServer } from '../src/app';
-import { STARTING_BALANCE, NPCS, missionById, type PlayerSave } from '@gbj/shared';
+import { STARTING_BALANCE, NPCS, missionById, ALL_MISSIONS, type PlayerSave } from '@gbj/shared';
 
 const dir = mkdtempSync(join(tmpdir(), 'gbj-test-'));
 process.env.ADMIN_BOOTSTRAP_PASSWORD = 'admin-secret-123';
 let port = 0;
+let store: FileStore;
 let srv: Awaited<ReturnType<typeof startServer>>;
 const base = () => `http://localhost:${port}/api`;
 
@@ -57,7 +58,7 @@ let adminToken = '';
 const players: Player[] = [];
 
 beforeAll(async () => {
-  srv = await startServer({ port: 0 + 25670 + Math.floor(Math.random() * 1000), store: new FileStore(dir) });
+  srv = await startServer({ port: 0 + 25670 + Math.floor(Math.random() * 1000), store: (store = new FileStore(dir)) });
   port = srv.port;
   const a = await api('/auth/login', { username: 'admin', password: 'admin-secret-123' });
   adminToken = a.json.token;
@@ -189,6 +190,122 @@ describe('missões', () => {
   });
 });
 
+describe('sistemas do mundo', () => {
+  it('visita a casa do amigo só com a porta aberta e avisa o dono', async () => {
+    const [g, b] = players;
+    let homes: any[] = [];
+    let visit: any = null;
+    g.room.onMessage('home:list', (m) => (homes = m.homes));
+    g.room.onMessage('home:visit', (m) => (visit = m));
+    g.room.send('home:list', {});
+    await waitFor(() => homes.length || undefined);
+    expect(homes.map((h) => h.name).sort()).toEqual(['BETO', 'JUCA']);
+    const beto = homes.find((h) => h.name === 'BETO');
+    expect(beto.online).toBe(true);
+    g.room.send('home:visit', { owner: beto.userId });
+    await waitFor(() => visit || undefined);
+    expect(visit.name).toBe('BETO');
+    await waitFor(() => b.notes.some((n) => /foi visitar a sua casa/.test(n)) || undefined);
+    b.room.send('home:permission', { open: false });
+    await waitFor(() => (b.save!.home.open === false ? true : undefined));
+    g.room.send('home:visit', { owner: beto.userId });
+    await waitFor(() => g.notes.some((n) => /fechada para visitas/.test(n)) || undefined);
+    b.room.send('home:permission', { open: true });
+  });
+
+  it('garagem: pintar, trocar rodas, consertar e emprestar só para amigos', async () => {
+    const [g, b] = players;
+    // dinheiro de teste direto no banco (como se fosse prêmio de missão)
+    const gid = g.save!.userId;
+    await store.applyTransaction(gid, 5000, 'mission', 'teste');
+    g.room.send('buy:vehicle', { id: 'moto-zigue' });
+    await waitFor(() => (g.save!.vehicles.some((v) => v.model === 'moto-zigue') ? true : undefined));
+    const v = g.save!.vehicles.find((v) => v.model === 'moto-zigue')!;
+    const before = g.save!.balance;
+    g.room.send('vehicle:paint', { id: v.id, color: 'roxo-inexistente' });
+    await waitFor(() => g.notes.some((n) => /Cor indisponível/.test(n)) || undefined);
+    const { PAINT_COLORS } = await import('@gbj/shared');
+    const newColor = PAINT_COLORS.find((c) => c !== v.color)!;
+    g.room.send('vehicle:paint', { id: v.id, color: newColor });
+    await waitFor(() => (g.save!.vehicles.find((x) => x.id === v.id)!.color === newColor ? true : undefined));
+    expect(g.save!.balance).toBeLessThan(before);
+    g.room.send('vehicle:wheels', { id: v.id, style: 'sport' });
+    await waitFor(() => (g.save!.vehicles.find((x) => x.id === v.id)!.wheels === 'sport' ? true : undefined));
+    g.room.send('vehicle:repair', { id: v.id });
+    await waitFor(() => g.notes.some((n) => /já está perfeito/.test(n)) || undefined);
+    g.room.send('vehicle:damage', { id: v.id, amount: 12 });
+    await sleep(150);
+    g.room.send('vehicle:repair', { id: v.id });
+    await waitFor(() => g.notes.some((n) => /^(?!.*perfeito)/.test(n)) && g.save!.vehicles.find((x) => x.id === v.id)!.damage === 0 ? true : undefined);
+    g.room.send('vehicle:lend', { id: v.id, to: 'usuario-de-fora' });
+    await waitFor(() => g.notes.some((n) => /amigos do grupo/.test(n)) || undefined);
+    g.room.send('vehicle:lend', { id: v.id, to: b.save!.userId });
+    await waitFor(() => (g.save!.vehicles.find((x) => x.id === v.id)!.lentTo === b.save!.userId ? true : undefined));
+    // o amigo consegue chamar o veículo emprestado
+    b.room.send('vehicle:spawn', { id: v.id });
+    await waitFor(() => ((b.room.state as any).vehicles.get(v.id)?.owner === b.save!.userId ? true : undefined));
+  });
+
+  it('trabalhos: recusa entrega rápida demais e paga a entrega válida uma vez por minuto', async () => {
+    const [b] = players;
+    const bal = b.save!.balance;
+    b.room.send('job:complete', { id: 'job-acai', startedAt: Date.now() - 5000 });
+    await waitFor(() => b.notes.some((n) => /rápido demais/.test(n)) || undefined);
+    b.room.send('job:complete', { id: 'job-acai', startedAt: Date.now() - 40_000 });
+    await waitFor(() => (b.save!.balance === bal + 60 ? true : undefined));
+    b.room.send('job:complete', { id: 'job-acai', startedAt: Date.now() - 40_000 });
+    await waitFor(() => b.notes.some((n) => /Aguarde um pouco/.test(n)) || undefined);
+    expect(b.save!.balance).toBe(bal + 60);
+  });
+
+  it('diárias: só resgata quando cumpre e uma vez por dia', async () => {
+    const [, b] = players;
+    const { dailiesFor } = await import('@gbj/shared');
+    const today = dailiesFor();
+    const d = today[0];
+    b.room.send('daily:claim', { id: d.id });
+    await waitFor(() => b.notes.some((n) => /ainda não concluído|Já resgatado/.test(n)) || undefined);
+    b.room.send('daily:claim', { id: 'nao-existe' });
+    await waitFor(() => b.notes.some((n) => /não está disponível/.test(n)) || undefined);
+  });
+
+  it('fliperama: pontuação impossível é recusada e recorde é salvo', async () => {
+    const [, , j] = players;
+    j.room.send('minigame:score', { game: 'arcade-runner', score: 500, startedAt: Date.now() - 1000 });
+    await waitFor(() => j.notes.some((n) => /Pontuação inválida/.test(n)) || undefined);
+    j.room.send('minigame:score', { game: 'arcade-runner', score: 40, startedAt: Date.now() - 5000 });
+    await sleep(200);
+    j.room.send('food:buy', {});
+    await waitFor(() => (j.save!.stats['best:arcade-runner'] === 40 ? true : undefined));
+  });
+
+  it('trem e bondinho só saem da estação e respeitam o capítulo', async () => {
+    const [, , j] = players;
+    j.room.send('travel', { route: 'train-up' });
+    await waitFor(() => j.notes.some((n) => /Vá até a estação|bloqueada/.test(n)) || undefined);
+    j.room.send('travel', { route: 'rota-falsa' });
+    await waitFor(() => j.notes.some((n) => /Rota inválida/.test(n)) || undefined);
+  });
+
+  it('no capítulo 5, o trenzinho sobe até o Cristo e desce de volta', async () => {
+    const u = await store.createUser({ username: 'viajante', displayName: 'Viajante', password: 'senha-viaja-123', role: 'player', character: 'j' });
+    const save = await store.loadSave(u.id);
+    for (const m of ALL_MISSIONS.filter((m) => m.main && m.chapter < 5)) save.missions[m.id] = { status: 'done', step: m.steps.length, collected: [], startedAt: 0, stepStartedAt: 0, completedAt: 1 };
+    save.position = { x: -40, y: 1, z: -142, ry: 0 };
+    await store.writeSave(save);
+    const v = await joinWorld('viajante', 'senha-viaja-123');
+    const corrections: { x: number; z: number; reason: string }[] = [];
+    v.room.onMessage('correct', (m) => corrections.push(m));
+    v.room.send('travel', { route: 'train-up' });
+    await waitFor(() => corrections.find((c) => /viagem/.test(c.reason)));
+    expect(corrections.at(-1)).toMatchObject({ x: 0, z: -366 });
+    v.room.send('travel', { route: 'train-down' });
+    await waitFor(() => (corrections.length >= 2 ? true : undefined));
+    expect(corrections.at(-1)).toMatchObject({ x: -40, z: -132 });
+    await v.room.leave();
+  });
+});
+
 describe('visitante', () => {
   it('entra com convite, não recebe chat privado e não pode comprar', async () => {
     const inv = await api('/admin/invites', { hours: 1 }, adminToken);
@@ -248,7 +365,7 @@ describe('reconexão e persistência', () => {
     expect(mj.json.save.missions.M01.status).toBe('done');
     const adm = await api('/auth/login', { username: 'admin', password: 'admin-secret-123' });
     const list = await api('/admin/players', undefined, adm.json.token);
-    expect(list.json.players.filter((p: any) => p.role === 'player')).toHaveLength(3);
+    expect(list.json.players.filter((p: any) => p.role === 'player' && p.username !== 'viajante')).toHaveLength(3);
     // reinício exige confirmação
     const target = list.json.players.find((p: any) => p.username === 'juca').id;
     expect((await api(`/admin/users/${target}/reset`, { confirm: 'sim' }, adm.json.token)).status).toBe(400);

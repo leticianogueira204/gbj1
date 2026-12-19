@@ -12,16 +12,20 @@ import { RemotePlayers } from './player/RemotePlayers';
 import { Vehicles } from './vehicles/Vehicles';
 import { Npcs } from './npc/Npcs';
 import { Interior } from './interiors/Interiors';
-import { Director } from './Director';
+import { Director, currentStep } from './Director';
 import { Effects, fxBudget, emitFx } from './world/Effects';
 import { OCEAN_Z } from '@gbj/shared';
-import { updateAmbient } from '../audio/audio';
+import { updateAmbient, setMusicMood, getMusicState, sfx } from '../audio/audio';
 import { getRoom } from './net/network';
 
 function AmbientAudio() {
   useFrame(() => {
     const s = useGame.getState();
-    updateAmbient(Math.max(0, OCEAN_Z - local.z), (s.forcedWeather ?? s.weather) !== 'sun' && (s.forcedWeather ?? s.weather) !== 'clouds', !!s.interior);
+    const night = s.timeOfDay < 6 || s.timeOfDay > 18.5;
+    updateAmbient(Math.max(0, OCEAN_Z - local.z), (s.forcedWeather ?? s.weather) !== 'sun' && (s.forcedWeather ?? s.weather) !== 'clouds', !!s.interior, { x: local.x, y: local.y, z: local.z, night });
+    // trilha acompanha o momento: missão com tempo > em casa > dirigindo > noite > dia
+    const step = currentStep()?.step.kind;
+    setMusicMood(step === 'race' || step === 'deliver' || step === 'shelter' ? 'acao' : s.interior ? 'casa' : s.vehicle ? 'estrada' : night ? 'noite' : 'dia');
   });
   return null;
 }
@@ -80,7 +84,7 @@ export function GameCanvas() {
         dpr={dpr}
         gl={{ antialias: prof.antialias, powerPreference: 'high-performance' }}
         camera={{ fov: 65, near: 0.1, far: prof.viewDistance + 400, position: [70, 6, 150] }}
-        onCreated={({ gl, scene, camera }) => { gl.setClearColor('#87ceeb'); if (import.meta.env.DEV || import.meta.env.VITE_E2E) Object.assign(window, { __gbj: { scene, camera, local, getRoom, useGame, emitFx } }); }}
+        onCreated={({ gl, scene, camera }) => { gl.setClearColor('#87ceeb'); if (import.meta.env.DEV || import.meta.env.VITE_E2E) Object.assign(window, { __gbj: { scene, camera, local, getRoom, useGame, emitFx, getMusicState, sfx } }); }}
       >
         <PerformanceMonitor onDecline={downgrade} onIncline={upgrade} flipflops={3} />
         <Suspense fallback={null}>
