@@ -3,7 +3,8 @@
  * jogadores e veículos remotos com buffer de interpolação.
  */
 import { Client, getStateCallbacks, type Room } from 'colyseus.js';
-import { ROOM_NAME, CLIENT_SEND_HZ, ACHIEVEMENTS, itemById, missionById, type ClientMsg, type ServerMsg } from '@gbj/shared';
+import { ROOM_NAME, CLIENT_SEND_HZ, ACHIEVEMENTS, POIS, itemById, missionById, type ClientMsg, type ServerMsg } from '@gbj/shared';
+import { enterInterior } from '../Director';
 import { WS_URL } from '../../lib/api';
 import { useGame, local, playEmote } from '../../state/store';
 import { sfx } from '../../audio/audio';
@@ -125,6 +126,14 @@ function wire(r: Room) {
     }
     if (mission?.cutscene?.length) useGame.setState({ cutscene: { title: mission.name, lines: mission.cutscene } });
     if (g().trackedMission === m.id) g().set({ trackedMission: null });
+  });
+  r.onMessage('home:list', (m: Extract<ServerMsg, { t: 'home:list' }>) => useGame.setState({ homeList: m.homes }));
+  r.onMessage('home:visit', (m: Extract<ServerMsg, { t: 'home:visit' }>) => {
+    const home = POIS.find((p) => p.kind === 'home');
+    if (!home) return;
+    useGame.setState({ homeVisit: { owner: m.owner, name: m.name, character: m.character, decor: m.decor }, menu: null });
+    enterInterior(home.id);
+    g().notify('success', `🏠 Bem-vindo à casa de ${m.name}!`);
   });
   r.onMessage('correct', (m: Extract<ServerMsg, { t: 'correct' }>) => {
     local.teleport = { x: m.x, y: m.y + 0.5, z: m.z };

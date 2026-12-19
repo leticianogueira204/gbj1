@@ -1,4 +1,5 @@
-import { poiById, type PoiKind } from '@gbj/shared';
+import { poiById, homeSlot, HOME_SLOT_SPACING, type PoiKind } from '@gbj/shared';
+import { useGame } from '../../state/store';
 
 /** Os interiores ficam logo abaixo do estabelecimento, isolados da rua. */
 export const INTERIOR_Y = -60;
@@ -88,5 +89,20 @@ export function interiorFor(poiId: string): InteriorDef | undefined {
 /** Centro do interior no mundo */
 export function interiorOrigin(poiId: string) {
   const p = poiById(poiId);
+  if (p.kind === 'home') {
+    // cada casa num andar próprio: a minha ou a do amigo que estou visitando
+    const g = useGame.getState();
+    const owner = g.homeVisit ?? (g.save ? { owner: g.save.userId, character: g.save.character } : null);
+    const slot = owner ? homeSlot(owner.owner, owner.character) : 0;
+    return { x: p.x, y: INTERIOR_Y - slot * HOME_SLOT_SPACING, z: p.z };
+  }
   return { x: p.x, y: INTERIOR_Y, z: p.z };
+}
+
+/** Pontos de interação do interior (na casa de um amigo não dá para decorar). */
+export function interiorSpots(poiId: string): Spot[] {
+  const def = interiorFor(poiId);
+  if (!def) return [];
+  const visiting = poiById(poiId).kind === 'home' && !!useGame.getState().homeVisit;
+  return visiting ? def.spots.filter((s) => s.action !== 'home') : def.spots;
 }

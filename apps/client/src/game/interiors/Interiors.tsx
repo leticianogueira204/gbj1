@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RigidBody, CuboidCollider } from '@react-three/rapier';
 import { poiById, VEHICLES } from '@gbj/shared';
 import { useGame } from '../../state/store';
-import { interiorFor, interiorOrigin } from './interiorLayout';
+import { interiorFor, interiorOrigin, interiorSpots } from './interiorLayout';
 import { VehicleModel } from '../vehicles/VehicleModel';
 import { makeSignTexture } from '../world/Landmarks';
 
@@ -16,11 +16,19 @@ const Box = ({ p, s, c, e }: { p: [number, number, number]; s: [number, number, 
 );
 
 function HomeFurniture() {
-  const decor = useGame((s) => s.save?.home.decor ?? {});
+  const decor = useGame((s) => s.homeVisit?.decor ?? s.save?.home.decor ?? {});
   const bed = decor.bed ?? '#3a86ff';
   const rug = decor.rug ?? '#e63946';
+  const visitName = useGame((s) => s.homeVisit?.name);
+  const plate = useMemo(() => (visitName ? makeSignTexture(`Casa de ${visitName}`, '#7b2cbf') : null), [visitName]);
   return (
     <group>
+      {plate && (
+        <mesh position={[0, 2.9, -7.85]}>
+          <planeGeometry args={[4, 1]} />
+          <meshBasicMaterial map={plate} toneMapped={false} />
+        </mesh>
+      )}
       {/* quarto */}
       <Box p={[-8, 0.35, -5]} s={[2.2, 0.5, 3.4]} c="#8d6e4f" />
       <Box p={[-8, 0.7, -5]} s={[2, 0.25, 3.2]} c={bed} />
@@ -163,6 +171,8 @@ function ExhibitFurniture({ w }: { w: number }) {
 
 export function Interior() {
   const id = useGame((s) => s.interior);
+  const visit = useGame((s) => s.homeVisit);
+  const ownWall = useGame((s) => s.save?.home.decor.wall);
   if (!id) return null;
   const def = interiorFor(id);
   if (!def) return null;
@@ -182,7 +192,7 @@ export function Interior() {
         <planeGeometry args={[w, d]} />
         <meshStandardMaterial color="#f8f9fa" side={THREE.DoubleSide} />
       </mesh>
-      <WallSet w={w} d={d} h={h} color={kind === 'home' ? (useGame.getState().save?.home.decor.wall ?? def.wall) : def.wall} inner={def.inner} />
+      <WallSet w={w} d={d} h={h} color={kind === 'home' ? ((visit ? visit.decor.wall : ownWall) ?? def.wall) : def.wall} inner={def.inner} />
       {/* porta de saída iluminada */}
       <Box p={[0, 1.4, d / 2 - 0.1]} s={[2.4, 2.8, 0.1]} c="#ffe8a3" e="#ffb703" />
       {kind === 'home' && <HomeFurniture />}
@@ -193,7 +203,7 @@ export function Interior() {
       {kind === 'mall' && <MallFurniture />}
       {kind === 'garage' && <GarageFurniture />}
       {(kind === 'museum' || kind === 'shop') && <ExhibitFurniture w={w} />}
-      {def.spots.map((s, i) => (
+      {interiorSpots(id).map((s, i) => (
         <mesh key={i} position={[s.x, 0.03, s.z]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.55, 0.75, 24]} />
           <meshBasicMaterial color={s.action === 'exit' ? '#ffb703' : '#00f5d4'} />

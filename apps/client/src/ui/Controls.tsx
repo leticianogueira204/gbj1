@@ -6,7 +6,7 @@ import { useGame, input, local, playEmote } from '../state/store';
 import { isTouchDevice } from '../lib/quality';
 import { sfx } from '../audio/audio';
 import { exitVehicle } from '../game/player/LocalPlayer';
-import { Footprints, ChevronsUp, Hand, PartyPopper, Video, OctagonX, Megaphone, DoorOpen, Pointer } from 'lucide-react';
+import { Footprints, ChevronsUp, Hand, PartyPopper, Video, OctagonX, Megaphone, DoorOpen, Pointer, ChevronLeft, ChevronRight } from 'lucide-react';
 
 function Joystick() {
   const base = useRef<HTMLDivElement>(null!);
@@ -55,6 +55,65 @@ function Joystick() {
 
 const runLatch = { on: false };
 
+/* ------------------------------ Direção no celular ------------------------------ */
+const pedals = { gas: false, rev: false, left: false, right: false };
+const applyPedals = () => {
+  input.moveY = (pedals.gas ? 1 : 0) - (pedals.rev ? 1 : 0);
+  input.moveX = (pedals.right ? 1 : 0) - (pedals.left ? 1 : 0);
+};
+function pedal(key: keyof typeof pedals) {
+  const set = (v: boolean) => { pedals[key] = v; applyPedals(); };
+  return {
+    onPointerDown: (e: React.PointerEvent) => { e.stopPropagation(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); set(true); },
+    onPointerUp: () => set(false),
+    onPointerCancel: () => set(false),
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  };
+}
+
+/** Setas de direção (segurar) */
+function SteerButtons() {
+  return (
+    <div className="steer-zone">
+      <button className="steer-btn" aria-label="Virar para a esquerda" {...pedal('left')}><ChevronLeft className="ico" /></button>
+      <button className="steer-btn" aria-label="Virar para a direita" {...pedal('right')}><ChevronRight className="ico" /></button>
+    </div>
+  );
+}
+
+/** Volante: arraste para os lados, volta ao centro ao soltar */
+function SteeringWheel() {
+  const [angle, setAngle] = useState(0);
+  const start = useRef<{ id: number; x: number } | null>(null);
+  const set = (v: number) => { input.moveX = v; setAngle(v * 110); };
+  return (
+    <div
+      className="steer-zone wheel"
+      onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); start.current = { id: e.pointerId, x: e.clientX }; }}
+      onPointerMove={(e) => { if (start.current?.id === e.pointerId) set(Math.max(-1, Math.min(1, (e.clientX - start.current.x) / 70))); }}
+      onPointerUp={() => { start.current = null; set(0); }}
+      onPointerCancel={() => { start.current = null; set(0); }}
+    >
+      <svg viewBox="-50 -50 100 100" className="wheel-svg" style={{ transform: `rotate(${angle}deg)` }} aria-label="Volante">
+        <circle r="44" fill="none" stroke="#1b1035" strokeWidth="12" />
+        <circle r="44" fill="none" stroke="#e9ecef" strokeWidth="7" />
+        <circle r="11" fill="#ff7a1a" stroke="#fff" strokeWidth="3" />
+        <path d="M-40 4 L-11 4 M11 4 L40 4 M0 11 L0 42" stroke="#e9ecef" strokeWidth="8" strokeLinecap="round" />
+        <rect x="-5" y="-48" width="10" height="9" rx="2" fill="#ff006e" />
+      </svg>
+    </div>
+  );
+}
+
+function Speedometer() {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setV(Math.round(Math.abs(local.speed) * 3.6)), 150);
+    return () => clearInterval(t);
+  }, []);
+  return <div className="speedo"><b>{v}</b><small>km/h</small></div>;
+}
+
 function CameraDrag() {
   const last = useRef<Map<number, { x: number; y: number }>>(new Map());
   return (
@@ -92,9 +151,11 @@ function hold(set: (v: boolean) => void) {
 export function ActionButtons() {
   const prompt = useGame((s) => s.prompt);
   const vehicle = useGame((s) => s.vehicle);
+  const mode = useGame((s) => s.settings.driveControls ?? 'buttons');
   const [run, setRun] = useState(false);
+  const touchDrive = !!vehicle && isTouchDevice() && mode !== 'joystick';
   return (
-    <div className="action-buttons">
+    <div className={`action-buttons ${touchDrive ? 'driving' : ''}`}>
       {prompt && (
         <button className="btn-action btn-interact" onClick={() => { sfx('click'); prompt.action(); }}>
           <Pointer className="ico" />
@@ -103,9 +164,21 @@ export function ActionButtons() {
       )}
       {vehicle ? (
         <>
-          <button className="btn-round btn-brake" {...hold((v) => (input.brake = v))}><OctagonX className="ico" /><small>Freio</small></button>
-          <button className="btn-round" onClick={() => sfx('horn')}><Megaphone className="ico" /><small>Buzina</small></button>
-          <button className="btn-round" onClick={exitVehicle}><DoorOpen className="ico" /><small>Sair</small></button>
+          {touchDrive ? (
+            <>
+              <button className="btn-round small-act" onClick={() => sfx('horn')}><Megaphone className="ico" /><small>Buzina</small></button>
+              <button className="btn-round small-act" onClick={exitVehicle}><DoorOpen className="ico" /><small>Sair</small></button>
+              <Speedometer />
+              <button className="pedal rev" {...pedal('rev')}><OctagonX className="ico" /><small>Freio / Ré</small></button>
+              <button className="pedal gas" {...pedal('gas')}><ChevronsUp className="ico" /><small>Acelerar</small></button>
+            </>
+          ) : (
+            <>
+              <button className="btn-round btn-brake" {...hold((v) => (input.brake = v))}><OctagonX className="ico" /><small>Freio</small></button>
+              <button className="btn-round" onClick={() => sfx('horn')}><Megaphone className="ico" /><small>Buzina</small></button>
+              <button className="btn-round" onClick={exitVehicle}><DoorOpen className="ico" /><small>Sair</small></button>
+            </>
+          )}
         </>
       ) : (
         <>
@@ -184,12 +257,21 @@ function MouseLook() {
 export function Controls() {
   useKeyboard();
   const touch = isTouchDevice();
+  const vehicle = useGame((s) => s.vehicle);
+  const mode = useGame((s) => s.settings.driveControls ?? 'buttons');
+  // ao entrar/sair do carro, zera pedais e direção
+  useEffect(() => {
+    pedals.gas = pedals.rev = pedals.left = pedals.right = false;
+    input.moveX = 0;
+    input.moveY = 0;
+  }, [vehicle, mode]);
+  const drive = touch && !!vehicle && mode !== 'joystick';
   return (
     <>
       {touch ? (
         <>
           <CameraDrag />
-          <Joystick />
+          {drive ? (mode === 'wheel' ? <SteeringWheel /> : <SteerButtons />) : <Joystick />}
         </>
       ) : (
         <MouseLook />

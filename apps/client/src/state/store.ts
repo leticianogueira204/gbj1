@@ -1,10 +1,10 @@
 import { create } from 'zustand';
-import type { PlayerSave, DialogueLine } from '@gbj/shared';
+import type { PlayerSave, DialogueLine, CharacterId, HomeEntry } from '@gbj/shared';
 import type { SessionInfo } from '../lib/api';
 import { detectQuality, type QualityLevel } from '../lib/quality';
 
 export type Screen = 'title' | 'login' | 'select' | 'loading' | 'game' | 'admin';
-export type Menu = null | 'map' | 'missions' | 'inventory' | 'shop' | 'garage' | 'customize' | 'friends' | 'ranking' | 'profile' | 'settings' | 'dealer' | 'home' | 'jobs' | 'hair';
+export type Menu = null | 'map' | 'missions' | 'inventory' | 'shop' | 'garage' | 'customize' | 'friends' | 'ranking' | 'profile' | 'settings' | 'dealer' | 'home' | 'jobs' | 'hair' | 'homes';
 
 export interface Notice {
   id: number;
@@ -31,6 +31,8 @@ interface Settings {
   camSensitivity: number;
   quality: QualityLevel;
   showFps: boolean;
+  /** controles do carro no celular */
+  driveControls?: 'buttons' | 'wheel' | 'joystick';
 }
 
 export interface Celebration { id: number; kind: 'mission' | 'level'; title: string; subtitle?: string; money?: number; xp?: number; extra?: string }
@@ -48,6 +50,9 @@ interface GameStore {
   trackedMission: string | null;
   /** destino marcado pelo jogador no mapa (GPS) */
   waypoint: { x: number; z: number; name: string } | null;
+  /** casa de amigo sendo visitada (null = a própria) */
+  homeVisit: { owner: string; name: string; character: CharacterId | null; decor: Record<string, string> } | null;
+  homeList: HomeEntry[] | null;
   prompt: Prompt | null;
   dialogue: { lines: DialogueLine[]; index: number; onDone?: () => void } | null;
   puzzle: { missionId: string; stepId: string; question: string; hints: string[] } | null;
@@ -91,6 +96,8 @@ export const useGame = create<GameStore>((set, get) => ({
   unreadChat: 0,
   trackedMission: localStorage.getItem('gbj.tracked'),
   waypoint: null,
+  homeVisit: null,
+  homeList: null,
   prompt: null,
   dialogue: null,
   puzzle: null,

@@ -258,6 +258,34 @@ export class WorldRoom extends Room<WorldState> {
         }
         case 'food:buy': out = await this.game.buyFood(s.save); break;
         case 'minigame:score': out = await this.game.minigameScore(s.save, msg.game, msg.score, msg.startedAt); break;
+        case 'home:list': {
+          const users = (await WorldRoom.store.listUsers()).filter((u) => u.groupId === this.groupId && u.role === 'player' && u.id !== s.claims.sub);
+          const homes = [];
+          for (const u of users) {
+            const live = [...this.sessions.values()].find((x) => x.claims.sub === u.id);
+            const save = live?.save ?? (await WorldRoom.store.loadSave(u.id).catch(() => null));
+            if (!save) continue;
+            homes.push({ userId: u.id, name: save.displayName || u.displayName, character: save.character ?? u.character ?? null, open: !!save.home?.open, online: !!live });
+          }
+          this.sendMsg(client, { t: 'home:list', homes });
+          break;
+        }
+        case 'home:visit': {
+          const owner = String(msg.owner ?? '');
+          const u = await WorldRoom.store.getUser(owner);
+          if (!u || u.groupId !== this.groupId || u.role !== 'player') throw new GameError('Casa não encontrada');
+          const live = [...this.sessions.values()].find((x) => x.claims.sub === u.id);
+          const save = live?.save ?? (await WorldRoom.store.loadSave(u.id));
+          if (!save.home?.open) throw new GameError(`${save.displayName} deixou a casa fechada para visitas.`);
+          this.sendMsg(client, { t: 'home:visit', owner: u.id, name: save.displayName || u.displayName, character: save.character ?? null, decor: save.home.decor ?? {} });
+          // avisa o dono, se estiver jogando
+          for (const [sid, x] of this.sessions) {
+            if (x !== live) continue;
+            const c = this.clients.find((cl) => cl.sessionId === sid);
+            if (c) this.sendMsg(c, { t: 'notify', kind: 'info', text: `🏠 ${s.save.displayName} foi visitar a sua casa!` });
+          }
+          break;
+        }
         case 'home:permission':
           s.save.home.open = !!msg.open;
           await WorldRoom.store.writeSave(s.save);
@@ -293,7 +321,7 @@ export class WorldRoom extends Room<WorldState> {
       return;
     }
     s.speedStrikes = 0;
-    if (Math.abs(d.x) > WORLD_HALF || Math.abs(d.z) > WORLD_HALF || d.y < (d.interior ? -80 : -20) || d.y > 200) return reject('Fora do mapa');
+    if (Math.abs(d.x) > WORLD_HALF || Math.abs(d.z) > WORLD_HALF || d.y < (d.interior ? -200 : -20) || d.y > 200) return reject('Fora do mapa');
     if (!isUnlocked(d.x, d.z, chapter) && !(s.claims.role === 'admin')) return reject('Região bloqueada — continue a história para liberar!');
 
     // veículos: só quem dirige atualiza a posição do veículo

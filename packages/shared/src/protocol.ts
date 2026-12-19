@@ -49,6 +49,8 @@ export type ClientMsg =
   | { t: 'attr:spend'; key: keyof Attributes }
   | { t: 'home:decor'; key: string; value: string }
   | { t: 'home:permission'; open: boolean }
+  | { t: 'home:list' }
+  | { t: 'home:visit'; owner: string }
   | { t: 'food:buy' }
   | { t: 'travel'; route: TravelRoute }
   | { t: 'minigame:score'; game: string; score: number; startedAt: number };
@@ -105,7 +107,23 @@ export type ServerMsg =
   | { t: 'chat'; from: string; name: string; text: string; at: number }
   | { t: 'mission:update'; id: string; progress: MissionProgress }
   | { t: 'mission:done'; id: string; reward: { money: number; xp: number; items?: string[]; achievement?: string }; levelUp?: number }
-  | { t: 'correct'; x: number; y: number; z: number; reason: string };
+  | { t: 'correct'; x: number; y: number; z: number; reason: string }
+  | { t: 'home:list'; homes: HomeEntry[] }
+  | { t: 'home:visit'; owner: string; name: string; character: CharacterId | null; decor: Record<string, string> };
+
+/** Casa de um amigo na lista de visitas */
+export interface HomeEntry { userId: string; name: string; character: CharacterId | null; open: boolean; online: boolean }
+
+/** Cada casa fica num "andar" próprio abaixo do condomínio, para os apartamentos não se misturarem. */
+export function homeSlot(userId: string, character: CharacterId | null): number {
+  if (character === 'g') return 0;
+  if (character === 'b') return 1;
+  if (character === 'j') return 2;
+  let h = 0;
+  for (const ch of userId) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return 3 + (h % 7);
+}
+export const HOME_SLOT_SPACING = 14;
 
 export const QUICK_MESSAGES: Record<string, string> = {
   'q-hi': 'Oi! 👋',

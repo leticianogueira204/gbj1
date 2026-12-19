@@ -10,7 +10,7 @@ import { POIS, NPCS, TRAVEL, missionById, npcById, poiById, JOBS, type MissionSt
 import { useGame, local, type Prompt } from '../state/store';
 import { vehicles, send, missionStep } from './net/network';
 import { enterVehicle, exitVehicle, stamina } from './player/LocalPlayer';
-import { interiorFor, interiorOrigin, type Spot } from './interiors/interiorLayout';
+import { interiorFor, interiorOrigin, interiorSpots, type Spot } from './interiors/interiorLayout';
 import { sfx } from '../audio/audio';
 import { emitFx } from './world/Effects';
 
@@ -69,7 +69,7 @@ export function leaveInterior() {
   const id = useGame.getState().interior;
   if (!id) return;
   const p = poiById(id);
-  useGame.setState({ interior: '' });
+  useGame.setState({ interior: '', homeVisit: null });
   local.teleport = { x: p.x, y: 1.5, z: p.z + 3 };
   local.cameraYaw = 0;
   sfx('door');
@@ -175,9 +175,8 @@ export function Director() {
     /* ---- interações por proximidade ---- */
     if (!busy) {
       if (g.interior) {
-        const def = interiorFor(g.interior);
         const o = interiorOrigin(g.interior);
-        for (const s of def?.spots ?? []) {
+        for (const s of interiorSpots(g.interior)) {
           if (near(local.x, local.z, o.x + s.x, o.z + s.z, 1.6)) set(`spot-${s.label}`, s.label, () => runSpot(s));
         }
       } else if (local.vehicleId) {
@@ -205,7 +204,11 @@ export function Director() {
         }
         // portas
         for (const p of POIS) {
-          if (p.enterable && interiorFor(p.id) && near(local.x, local.z, p.x, p.z, 4.5)) set(`door-${p.id}`, `Entrar: ${p.name}`, () => enterInterior(p.id));
+          if (p.enterable && interiorFor(p.id) && near(local.x, local.z, p.x, p.z, 4.5)) {
+            // condomínio: escolher entre a minha casa e a dos amigos
+            if (p.kind === 'home') set(`door-${p.id}`, `Entrar: ${p.name}`, () => { send({ t: 'home:list' }); g.set({ menu: 'homes', homeList: null }); });
+            else set(`door-${p.id}`, `Entrar: ${p.name}`, () => enterInterior(p.id));
+          }
         }
         // estações (trem e bondinho)
         for (const [route, r] of Object.entries(TRAVEL)) {

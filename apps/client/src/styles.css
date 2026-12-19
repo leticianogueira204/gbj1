@@ -555,3 +555,44 @@ input, select { background: rgba(255,255,255,0.95); color: #1b1035; border: none
   .map-card-actions { width: 100%; }
   .map-card-actions .btn.primary, .map-card-actions .btn:first-child { flex: 1; justify-content: center; }
 }
+
+/* ---------------- Condomínio ---------------- */
+.home-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.home-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 2px solid rgba(255,255,255,.15); background: rgba(255,255,255,.07); color: #fff; text-align: left; }
+.home-row.mine { border-color: #ffd29a; background: rgba(255,122,26,.15); }
+.home-row:disabled { opacity: .55; }
+.home-row:not(:disabled):active { transform: scale(.98); }
+.home-ico { font-size: 1.8rem; width: 48px; height: 48px; display: grid; place-items: center; background: #fff; border-radius: 50%; flex-shrink: 0; }
+.home-name { flex: 1; display: flex; flex-direction: column; }
+.home-name b { font-family: var(--font-display); font-size: 1.1rem; }
+.home-name small { color: #cbbfe0; }
+.home-go { font-weight: 900; color: #ffd166; }
+
+/* ---------------- Direção no celular ---------------- */
+.steer-zone { position: absolute; left: calc(18px + var(--safe-l)); bottom: calc(18px + var(--safe-b)); z-index: 4; display: flex; gap: 14px; touch-action: none; }
+.steer-btn { width: 92px; height: 92px; border-radius: 26px; border: 3px solid rgba(255,255,255,.75); background: radial-gradient(circle at 50% 30%, rgba(123,44,191,.85), rgba(27,16,53,.8) 70%); box-shadow: 0 5px 0 rgba(13,6,32,.85), 0 8px 18px #0007; color: #fff; display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+.steer-btn .ico { width: 52px; height: 52px; }
+.steer-btn:active { transform: translateY(4px) scale(.96); box-shadow: 0 1px 0 rgba(13,6,32,.85); background: radial-gradient(circle at 50% 30%, #ffb35c, #ff7a1a 70%); color: #2b1000; }
+.steer-zone.wheel { width: 170px; height: 170px; display: block; }
+.wheel-svg { width: 100%; height: 100%; filter: drop-shadow(0 6px 10px #0008); transition: transform .05s linear; pointer-events: none; }
+.action-buttons.driving { grid-template-columns: repeat(3, auto); }
+.pedal { width: 84px; height: 120px; border-radius: 20px; border: 3px solid rgba(255,255,255,.8); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: 0 6px 0 rgba(13,6,32,.85), 0 8px 18px #0007; }
+.pedal .ico { width: 38px; height: 38px; }
+.pedal small { font-family: var(--font-display); font-size: .8rem; text-shadow: 0 1px 2px #000; }
+.pedal.gas { background: radial-gradient(circle at 50% 25%, #5ff07a, #1a9e3a 75%); }
+.pedal.rev { height: 96px; background: radial-gradient(circle at 50% 25%, #ff6b6b, #c1121f 75%); }
+.pedal:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(13,6,32,.85); filter: brightness(1.15); }
+.speedo { grid-row: span 1; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 74px; height: 74px; border-radius: 50%; background: rgba(27,16,53,.85); border: 3px solid #ffd23f; color: #fff; }
+.speedo b { font-family: var(--font-display); font-size: 1.5rem; line-height: 1; }
+.speedo small { font-size: .6rem; color: #ffd23f; font-weight: 800; }
+@media (max-height: 430px) {
+  .steer-btn { width: 78px; height: 78px; }
+  .steer-zone.wheel { width: 140px; height: 140px; }
+  .pedal { width: 72px; height: 100px; }
+  .pedal.rev { height: 80px; }
+  .speedo { width: 60px; height: 60px; }
+  .speedo b { font-size: 1.2rem; }
+}
+.action-buttons.driving .speedo { order: 8; }
+.action-buttons.driving .pedal.rev { order: 9; }
+.action-buttons.driving .pedal.gas { order: 10; }

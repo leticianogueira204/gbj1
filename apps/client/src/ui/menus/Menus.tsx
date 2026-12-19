@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { MapMenu } from './MapMenu';
 import { MENU_BUTTONS } from '../menuButtons';
 import {
-  ALL_MISSIONS, ITEMS, VEHICLES, PAINT_COLORS, WHEEL_STYLES, PAINT_PRICE, QUICK_MESSAGES, EMOJIS, ACHIEVEMENTS, JOBS, CURRENCY,
+  ALL_MISSIONS, ITEMS, VEHICLES, POIS, PAINT_COLORS, WHEEL_STYLES, PAINT_PRICE, QUICK_MESSAGES, EMOJIS, ACHIEVEMENTS, JOBS, CURRENCY,
   isMissionAvailable, currentChapter, itemById, vehicleById, characterById, priceForRepair, dailiesFor, brasiliaDate, xpForLevel,
   type Slot, type Mission, type Attributes,
 } from '@gbj/shared';
@@ -13,8 +13,8 @@ import { send, remotePlayers } from '../../game/net/network';
 import { api } from '../../lib/api';
 import { drawMap } from '../mapDraw';
 import { sfx } from '../../audio/audio';
-import { startJob, jobState } from '../../game/Director';
-import { PROFILES, autoQuality, isAutoQuality, type QualityLevel } from '../../lib/quality';
+import { startJob, jobState, enterInterior } from '../../game/Director';
+import { PROFILES, autoQuality, isAutoQuality, isTouchDevice, type QualityLevel } from '../../lib/quality';
 
 const QUALITY_NAMES: Record<QualityLevel, string> = { low: 'Leve', medium: 'Média', high: 'Alta' };
 import { disconnect } from '../../game/net/network';
@@ -454,6 +454,16 @@ function SettingsMenu() {
         ))}
       </div>
       {auto && <p className="muted small">O jogo escolheu "{QUALITY_NAMES[s.quality]}" para este aparelho e ajusta sozinho se ficar lento.</p>}
+      {isTouchDevice() && (
+        <>
+          <h4>Dirigir no celular</h4>
+          <div className="chips">
+            {([['buttons', 'Setas + pedais'], ['wheel', 'Volante + pedais'], ['joystick', 'Joystick']] as const).map(([k, l]) => (
+              <button key={k} className={(s.driveControls ?? 'buttons') === k ? 'on' : ''} onClick={() => up({ driveControls: k })}>{l}</button>
+            ))}
+          </div>
+        </>
+      )}
       <label className="check"><input type="checkbox" checked={s.showFps} onChange={(e) => up({ showFps: e.target.checked })} /> Mostrar FPS</label>
       <h4>Instalar o jogo</h4>
       <p className="muted small">Android/Chrome: menu ⋮ → "Instalar app". iPhone/Safari: botão Compartilhar → "Adicionar à Tela de Início".</p>
@@ -482,6 +492,48 @@ function HomeMenu() {
         </div>
       ))}
       <label className="check"><input type="checkbox" checked={save.home.open} onChange={(e) => send({ t: 'home:permission', open: e.target.checked })} /> Amigos podem visitar minha casa</label>
+    </Panel>
+  );
+}
+
+/* ------------------------------ Condomínio: escolher casa ------------------------------ */
+const CHAR_EMOJI: Record<string, string> = { g: '⚽', b: '♟️', j: '🎉' };
+function HomesMenu() {
+  const save = useGame((s) => s.save)!;
+  const list = useGame((s) => s.homeList);
+  const goMine = () => {
+    sfx('click');
+    const home = POIS.find((p) => p.kind === 'home');
+    useGame.setState({ homeVisit: null, menu: null });
+    if (home) enterInterior(home.id);
+  };
+  return (
+    <Panel title="🏢 Condomínio Brisa do Mar">
+      <p className="muted">Escolha qual apartamento você quer visitar.</p>
+      <ul className="home-list">
+        <li>
+          <button className="home-row mine" onClick={goMine}>
+            <span className="home-ico">🏠</span>
+            <span className="home-name"><b>Minha casa</b><small>Decorar, descansar e lanchar</small></span>
+            <span className="home-go">Entrar</span>
+          </button>
+        </li>
+        {list === null && <li className="muted">Procurando os vizinhos...</li>}
+        {list?.length === 0 && <li className="muted">Nenhum amigo cadastrado ainda.</li>}
+        {list?.map((h) => (
+          <li key={h.userId}>
+            <button className="home-row" disabled={!h.open} onClick={() => { sfx('click'); send({ t: 'home:visit', owner: h.userId }); }}>
+              <span className="home-ico">{CHAR_EMOJI[h.character ?? ''] ?? '🏡'}</span>
+              <span className="home-name">
+                <b>Casa de {h.name}</b>
+                <small>{h.open ? (h.online ? '🟢 Jogando agora · porta aberta' : 'Porta aberta para visitas') : '🔒 Fechada para visitas'}</small>
+              </span>
+              <span className="home-go">{h.open ? 'Visitar' : 'Fechada'}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="muted small">Quer receber visitas? Em casa, use "Decorar a casa" e marque "Amigos podem visitar minha casa"{save.home.open ? ' (a sua está aberta)' : ' (a sua está fechada)'}.</p>
     </Panel>
   );
 }
@@ -557,6 +609,7 @@ function renderMenu(menu: Menu, hasSave: boolean) {
     case 'profile': return <ProfileMenu />;
     case 'home': return <HomeMenu />;
     case 'jobs': return <JobsMenu />;
+    case 'homes': return <HomesMenu />;
   }
   return null;
 }
