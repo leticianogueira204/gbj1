@@ -3,7 +3,7 @@
  * jogadores e veículos remotos com buffer de interpolação.
  */
 import { Client, getStateCallbacks, type Room } from 'colyseus.js';
-import { ROOM_NAME, CLIENT_SEND_HZ, missionById, type ClientMsg, type ServerMsg } from '@gbj/shared';
+import { ROOM_NAME, CLIENT_SEND_HZ, ACHIEVEMENTS, itemById, missionById, type ClientMsg, type ServerMsg } from '@gbj/shared';
 import { WS_URL } from '../../lib/api';
 import { useGame, local, playEmote } from '../../state/store';
 import { sfx } from '../../audio/audio';
@@ -52,6 +52,8 @@ let sendTimer: number | undefined;
 let reconnecting = false;
 /** só envia movimentos depois de receber a própria posição do servidor */
 let positioned = false;
+/** último nível já comemorado na tela (evita comemorar duas vezes o mesmo nível) */
+let celebratedLevel = 0;
 
 export const getRoom = () => room;
 export const mySessionId = () => room?.sessionId ?? '';
@@ -79,6 +81,13 @@ function wire(r: Room) {
   vehicles.clear();
 
   r.onMessage('save', (m: Extract<ServerMsg, { t: 'save' }>) => {
+    const prev = g().save;
+    // subiu de nível por qualquer motivo (trabalho, minigame...): comemora uma vez por nível
+    if (prev && prev.userId === m.save.userId && m.save.level > prev.level && m.save.level > celebratedLevel) {
+      celebratedLevel = m.save.level;
+      g().celebrate({ kind: 'level', title: `Nível ${m.save.level}!`, subtitle: 'Você está ficando cada vez mais forte' });
+    }
+    if (!prev || prev.userId !== m.save.userId) celebratedLevel = m.save.level;
     useGame.setState({ save: m.save });
     // retoma a missão acompanhada: a guardada neste aparelho, se ainda ativa, senão a primeira em andamento
     const tracked = g().trackedMission;
@@ -107,9 +116,13 @@ function wire(r: Room) {
   });
   r.onMessage('mission:done', (m: Extract<ServerMsg, { t: 'mission:done' }>) => {
     const mission = missionById(m.id);
-    sfx('mission');
     playEmote('celebrate', 2400);
-    g().notify('success', `✅ ${mission?.name ?? m.id}: +R$V ${m.reward.money} · +${m.reward.xp} XP`);
+    const extra = m.reward.achievement ? `Conquista: ${ACHIEVEMENTS[m.reward.achievement]?.name ?? m.reward.achievement}` : m.reward.items?.length ? `Ganhou: ${m.reward.items.map((i) => itemById(i)?.name ?? i).join(', ')}` : undefined;
+    g().celebrate({ kind: 'mission', title: mission?.name ?? m.id, subtitle: 'Missão concluída!', money: m.reward.money, xp: m.reward.xp, extra });
+    if (m.levelUp && m.levelUp > celebratedLevel) {
+      celebratedLevel = m.levelUp;
+      g().celebrate({ kind: 'level', title: `Nível ${m.levelUp}!`, subtitle: 'Você está ficando cada vez mais forte' });
+    }
     if (mission?.cutscene?.length) useGame.setState({ cutscene: { title: mission.name, lines: mission.cutscene } });
     if (g().trackedMission === m.id) g().set({ trackedMission: null });
   });

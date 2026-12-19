@@ -7,7 +7,11 @@ import { navTarget, currentStep } from '../game/Director';
 import { stamina } from '../game/player/LocalPlayer';
 import { remotePlayers } from '../game/net/network';
 import { sfx } from '../audio/audio';
-import type { Menu } from '../state/store';
+import { MENU_BUTTONS } from './menuButtons';
+import {
+  BookOpen, Menu as MenuIcon, X, Coins, Heart, Zap,
+  Sun, Moon, CloudSun, CloudRain, CloudLightning, Star, Diamond, Puzzle, Timer, WifiOff, Navigation,
+} from 'lucide-react';
 
 function Minimap() {
   const ref = useRef<HTMLCanvasElement>(null!);
@@ -31,15 +35,20 @@ function Minimap() {
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [save?.userId]);
-  return <canvas ref={ref} width={170} height={170} className="minimap" onClick={() => useGame.getState().set({ menu: 'map' })} />;
+  return (
+    <div className="minimap-wrap" onClick={() => useGame.getState().set({ menu: 'map' })}>
+      <canvas ref={ref} width={170} height={170} className="minimap" />
+      <span className="mm-north">N</span>
+    </div>
+  );
 }
 
 function Clock() {
   const t = useGame((s) => s.timeOfDay);
   const w = useGame((s) => s.forcedWeather ?? s.weather);
   const h = Math.floor(t), m = Math.floor((t - h) * 60);
-  const icon = { sun: h >= 6 && h < 18 ? '☀️' : '🌙', clouds: '⛅', rain: '🌧️', storm: '⛈️' }[w] ?? '☀️';
-  return <div className="clock">{icon} {String(h).padStart(2, '0')}:{String(m).padStart(2, '0')}</div>;
+  const Icon = w === 'rain' ? CloudRain : w === 'storm' ? CloudLightning : w === 'clouds' ? CloudSun : h >= 6 && h < 18 ? Sun : Moon;
+  return <div className="clock"><Icon className="ico" /> {String(h).padStart(2, '0')}:{String(m).padStart(2, '0')}</div>;
 }
 
 function Bars() {
@@ -50,8 +59,8 @@ function Bars() {
   }, []);
   return (
     <div className="bars">
-      <div className="bar health" title="Vida"><span style={{ width: `${stamina.health}%` }} />❤️</div>
-      <div className="bar energy" title="Energia"><span style={{ width: `${stamina.value}%` }} />⚡</div>
+      <div className="bar health" title="Vida"><Heart className="ico" /><i><span style={{ width: `${stamina.health}%` }} /></i></div>
+      <div className="bar energy" title="Energia"><Zap className="ico" /><i><span style={{ width: `${stamina.value}%` }} /></i></div>
     </div>
   );
 }
@@ -70,7 +79,7 @@ function Objective() {
   if (!m || !prog || prog.status !== 'active') {
     return (
       <button className="objective empty" onClick={() => useGame.getState().set({ menu: 'missions' })}>
-        📒 Abra o diário e escolha uma missão
+        <BookOpen className="ico" /> Abra o diário e escolha uma missão
       </button>
     );
   }
@@ -79,20 +88,20 @@ function Objective() {
   if (step?.kind === 'collect') extra = ` (${prog.collected.length}/${step.items.length})`;
   if (step?.kind === 'race') {
     extra = ` (${prog.collected.length}/${step.checkpoints.length})`;
-    if (prog.collected.length > 0) extra += ` ⏱️ ${Math.max(0, Math.ceil(step.timeLimit - (now - prog.stepStartedAt) / 1000))}s`;
+    if (prog.collected.length > 0) extra += ` · ${Math.max(0, Math.ceil(step.timeLimit - (now - prog.stepStartedAt) / 1000))}s`;
   }
-  if (step?.kind === 'deliver' && prog.collected.length === 1) extra = ` ⏱️ ${Math.max(0, Math.ceil(step.timeLimit - (now - prog.stepStartedAt) / 1000))}s`;
-  if (step?.kind === 'shelter') extra = ` ⏱️ ${Math.max(0, Math.ceil(step.timeLimit - (now - prog.stepStartedAt) / 1000))}s`;
+  if (step?.kind === 'deliver' && prog.collected.length === 1) extra = ` · ${Math.max(0, Math.ceil(step.timeLimit - (now - prog.stepStartedAt) / 1000))}s`;
+  if (step?.kind === 'shelter') extra = ` · ${Math.max(0, Math.ceil(step.timeLimit - (now - prog.stepStartedAt) / 1000))}s`;
   const dist = navTarget.current ? Math.round(Math.hypot(navTarget.current.x - local.x, navTarget.current.z - local.z)) : null;
   return (
     <div className="objective">
-      <div className="obj-title">{m.main ? '⭐' : '◆'} {m.name}</div>
-      <div className="obj-step">{step?.text}{extra}{dist !== null && dist > 5 ? ` · ${dist} m` : ''}</div>
+      <div className="obj-title">{m.main ? <Star className="ico" /> : <Diamond className="ico" />} {m.name}</div>
+      <div className="obj-step">{step?.text}{extra.includes('s') && /\d+s$/.test(extra) ? <><Timer className="ico timer" /></> : null}{extra}{dist !== null && dist > 5 ? <b className="dist"> · {dist} m</b> : ''}</div>
       {step?.kind === 'puzzle' && (
         <button className="btn small" onClick={() => {
           const cur = currentStep();
           if (cur?.step.kind === 'puzzle') useGame.getState().set({ puzzle: { missionId: cur.id, stepId: cur.step.id, question: cur.step.question, hints: cur.step.hints } });
-        }}>🧩 Resolver enigma</button>
+        }}><Puzzle className="ico" /> Resolver enigma</button>
       )}
     </div>
   );
@@ -112,7 +121,7 @@ function Friends() {
           <div key={p.sessionId} className={`friend ${p.online ? '' : 'off'}`}>
             <span className="dot" />
             {p.name} · {d} m
-            <span className="arrow" style={{ transform: `rotate(${-ang}rad)` }}>⬆</span>
+            <Navigation className="ico arrow" style={{ transform: `rotate(${-ang}rad)` }} />
           </div>
         );
       })}
@@ -120,17 +129,7 @@ function Friends() {
   );
 }
 
-const MENU_BUTTONS: { id: Exclude<Menu, null>; icon: string; label: string }[] = [
-  { id: 'map', icon: '🗺️', label: 'Mapa' },
-  { id: 'missions', icon: '📒', label: 'Missões' },
-  { id: 'inventory', icon: '🎒', label: 'Itens' },
-  { id: 'customize', icon: '👕', label: 'Visual' },
-  { id: 'garage', icon: '🚗', label: 'Garagem' },
-  { id: 'friends', icon: '💬', label: 'Amigos' },
-  { id: 'ranking', icon: '🏆', label: 'Ranking' },
-  { id: 'profile', icon: '👤', label: 'Perfil' },
-  { id: 'settings', icon: '⚙️', label: 'Ajustes' },
-];
+
 
 export function HUD() {
   const save = useGame((s) => s.save);
@@ -144,13 +143,16 @@ export function HUD() {
     <div className="hud">
       <div className="hud-left">
         <div className="profile-chip" onClick={() => useGame.getState().set({ menu: 'profile' })}>
-          <div className="avatar" style={{ background: save.appearance.skin }}>{ch.id.toUpperCase()}</div>
-          <div>
-            <div className="name">{save.displayName} {!connected && <span title="Desconectado">📡❌</span>}</div>
-            <div className="level">Nível {save.level}<div className="xp"><span style={{ width: `${(save.xp / need) * 100}%` }} /></div></div>
+          <div className="avatar" style={{ background: save.appearance.skin }}>
+            {ch.defaultName[0]}
+            <span className="lvl-badge" title="Nível">{save.level}</span>
+          </div>
+          <div className="who">
+            <div className="name">{save.displayName} {!connected && <WifiOff className="ico offline" aria-label="Desconectado" />}</div>
+            <div className="level"><div className="xp"><span style={{ width: `${Math.min(100, (save.xp / need) * 100)}%` }} /></div><small>{save.xp}/{need} XP</small></div>
           </div>
         </div>
-        <div className="money">💰 {CURRENCY} {save.balance.toLocaleString('pt-BR')}</div>
+        <div className="money"><Coins className="ico" /><span className="cur">{CURRENCY}</span> {save.balance.toLocaleString('pt-BR')}</div>
         <Bars />
         <Objective />
       </div>
@@ -160,10 +162,10 @@ export function HUD() {
         <Friends />
       </div>
       <div className={`menu-bar ${open ? 'open' : ''}`}>
-        <button className="menu-toggle" onClick={() => { sfx('click'); setOpen(!open); }}>{open ? '✖' : '☰'}{unread > 0 && !open && <span className="badge">{unread}</span>}</button>
+        <button className="menu-toggle" aria-label="Menu" onClick={() => { sfx('click'); setOpen(!open); }}>{open ? <X className="ico" /> : <MenuIcon className="ico" />}{unread > 0 && !open && <span className="badge">{unread}</span>}</button>
         {open && MENU_BUTTONS.map((b) => (
           <button key={b.id} className="menu-btn" onClick={() => { sfx('click'); useGame.getState().set({ menu: b.id, ...(b.id === 'friends' ? { unreadChat: 0 } : {}) }); setOpen(false); }}>
-            <span>{b.icon}</span>
+            <b.icon className="ico" />
             <small>{b.label}</small>
             {b.id === 'friends' && unread > 0 && <span className="badge">{unread}</span>}
           </button>

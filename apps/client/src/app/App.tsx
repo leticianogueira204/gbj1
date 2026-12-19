@@ -1,10 +1,10 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { useGame } from '../state/store';
-import { TitleScreen, LoginScreen, SelectScreen, LoadingScreen, MenuBackdrop } from '../screens/Screens';
+import { TitleScreen, LoginScreen, SelectScreen, LoadingScreen, MenuBackdrop, LoadingView } from '../screens/Screens';
 import { AdminScreen } from '../screens/Admin';
 import { HUD } from '../ui/HUD';
 import { Controls } from '../ui/Controls';
-import { Notifications, Dialogue, Puzzle, Minigame, Cutscene, ChatTicker } from '../ui/Overlays';
+import { Notifications, Celebrations, Dialogue, Puzzle, Minigame, Cutscene, ChatTicker } from '../ui/Overlays';
 import { Menus } from '../ui/menus/Menus';
 
 // o mundo 3D é carregado sob demanda (Three.js + Rapier ficam fora do pacote inicial)
@@ -13,7 +13,7 @@ const GameCanvas = lazy(() => import('../game/Game').then((m) => ({ default: m.G
 function GameScreen() {
   return (
     <div className="game-root">
-      <Suspense fallback={<div className="screen loading-screen"><p>Carregando a cidade...</p></div>}>
+      <Suspense fallback={<LoadingView msg="Carregando a cidade..." progress={0.92} />}>
         <GameCanvas />
       </Suspense>
       <Controls />
@@ -50,6 +50,7 @@ export function App() {
       {screen === 'admin' && <AdminScreen />}
       <Menus />
       <Notifications />
+      <Celebrations />
       <div className="rotate-hint">↻ Gire o celular para jogar na horizontal</div>
     </>
   );

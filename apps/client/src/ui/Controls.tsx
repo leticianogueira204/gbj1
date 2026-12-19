@@ -6,6 +6,7 @@ import { useGame, input, local, playEmote } from '../state/store';
 import { isTouchDevice } from '../lib/quality';
 import { sfx } from '../audio/audio';
 import { exitVehicle } from '../game/player/LocalPlayer';
+import { Footprints, ChevronsUp, Hand, PartyPopper, Video, OctagonX, Megaphone, DoorOpen, Pointer } from 'lucide-react';
 
 function Joystick() {
   const base = useRef<HTMLDivElement>(null!);
@@ -96,15 +97,15 @@ export function ActionButtons() {
     <div className="action-buttons">
       {prompt && (
         <button className="btn-action btn-interact" onClick={() => { sfx('click'); prompt.action(); }}>
-          <span>👆</span>
+          <Pointer className="ico" />
           {prompt.label}
         </button>
       )}
       {vehicle ? (
         <>
-          <button className="btn-round btn-brake" {...hold((v) => (input.brake = v))}>🛑<small>Freio</small></button>
-          <button className="btn-round" onClick={() => sfx('horn')}>📯<small>Buzina</small></button>
-          <button className="btn-round" onClick={exitVehicle}>🚪<small>Sair</small></button>
+          <button className="btn-round btn-brake" {...hold((v) => (input.brake = v))}><OctagonX className="ico" /><small>Freio</small></button>
+          <button className="btn-round" onClick={() => sfx('horn')}><Megaphone className="ico" /><small>Buzina</small></button>
+          <button className="btn-round" onClick={exitVehicle}><DoorOpen className="ico" /><small>Sair</small></button>
         </>
       ) : (
         <>
@@ -116,14 +117,14 @@ export function ActionButtons() {
               setRun(runLatch.on);
             }}
           >
-            🏃<small>Correr</small>
+            <Footprints className="ico" /><small>Correr</small>
           </button>
-          <button className="btn-round btn-jump" onPointerDown={(e) => { e.stopPropagation(); input.jump = true; }}>⤴️<small>Pular</small></button>
-          <button className="btn-round" onClick={() => playEmote('wave')}>👋<small>Acenar</small></button>
-          <button className="btn-round" onClick={() => playEmote('celebrate', 2400)}>🙌<small>Festa</small></button>
+          <button className="btn-round btn-jump" onPointerDown={(e) => { e.stopPropagation(); input.jump = true; }}><ChevronsUp className="ico" /><small>Pular</small></button>
+          <button className="btn-round small-act" onClick={() => playEmote('wave')}><Hand className="ico" /><small>Acenar</small></button>
+          <button className="btn-round small-act" onClick={() => playEmote('celebrate', 2400)}><PartyPopper className="ico" /><small>Festa</small></button>
         </>
       )}
-      <button className="btn-round" onClick={() => useGame.setState((s) => ({ firstPerson: !s.firstPerson }))}>🎥<small>Câmera</small></button>
+      <button className="btn-round small-act" onClick={() => useGame.setState((s) => ({ firstPerson: !s.firstPerson }))}><Video className="ico" /><small>Câmera</small></button>
     </div>
   );
 }

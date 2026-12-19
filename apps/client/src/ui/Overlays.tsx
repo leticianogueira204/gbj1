@@ -1,9 +1,53 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { npcById, characterById } from '@gbj/shared';
 import { useGame } from '../state/store';
 import { missionStep } from '../game/net/network';
 import { sfx } from '../audio/audio';
+import { Coins, Sparkles, Star, Trophy } from 'lucide-react';
+import { CURRENCY } from '@gbj/shared';
 import { currentStep } from '../game/Director';
+
+const CONFETTI = ['#ffd23f', '#ff7a1a', '#00c2c7', '#d6336c', '#7b2cbf', '#06d6a0', '#ffffff'];
+
+/** Comemoração em tela cheia: missão concluída e nível novo, com raios, confete e fanfarra. */
+export function Celebrations() {
+  const list = useGame((s) => s.celebrations);
+  const c = list[0];
+  const pieces = useMemo(() => Array.from({ length: 36 }, (_, i) => ({
+    left: Math.random() * 100, delay: Math.random() * 0.6, dur: 1.6 + Math.random() * 1.2, rot: Math.random() * 360,
+    color: CONFETTI[i % CONFETTI.length], w: 6 + Math.random() * 6,
+  })), [c?.id]);
+  useEffect(() => {
+    if (!c) return;
+    sfx(c.kind === 'level' ? 'levelup' : 'mission');
+    const t = setTimeout(() => next(), c.kind === 'level' ? 3200 : 3600);
+    return () => clearTimeout(t);
+  }, [c?.id]);
+  const next = () => useGame.setState((s) => ({ celebrations: s.celebrations.slice(1) }));
+  if (!c) return null;
+  return (
+    <div key={c.id} className={`celebration ${c.kind}`} onClick={next}>
+      <div className="rays" />
+      <div className="confetti">
+        {pieces.map((p, i) => (
+          <i key={i} style={{ left: `${p.left}%`, background: p.color, width: p.w, height: p.w * 1.6, animationDelay: `${p.delay}s`, animationDuration: `${p.dur}s`, transform: `rotate(${p.rot}deg)` }} />
+        ))}
+      </div>
+      <div className="cel-card">
+        <div className="cel-icon">{c.kind === 'level' ? <Star className="ico" /> : <Trophy className="ico" />}</div>
+        <div className="cel-sub">{c.subtitle}</div>
+        <div className="cel-title">{c.title}</div>
+        {(c.money || c.xp || c.extra) && (
+          <div className="cel-rewards">
+            {!!c.money && <span className="rw money-rw"><Coins className="ico" /> +{CURRENCY} {c.money.toLocaleString('pt-BR')}</span>}
+            {!!c.xp && <span className="rw xp-rw"><Sparkles className="ico" /> +{c.xp} XP</span>}
+            {c.extra && <span className="rw extra-rw">{c.extra}</span>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function Notifications() {
   const notices = useGame((s) => s.notices);

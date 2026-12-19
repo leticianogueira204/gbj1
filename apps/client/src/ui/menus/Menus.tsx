@@ -1,5 +1,7 @@
 /** Menus do jogo: mapa, missões, inventário, loja, concessionária, garagem, visual, amigos, ranking, perfil, ajustes, casa e trabalhos. */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import { MENU_BUTTONS } from '../menuButtons';
 import {
   ALL_MISSIONS, ITEMS, VEHICLES, PAINT_COLORS, WHEEL_STYLES, PAINT_PRICE, QUICK_MESSAGES, EMOJIS, ACHIEVEMENTS, JOBS, CURRENCY,
   isMissionAvailable, currentChapter, itemById, vehicleById, characterById, priceForRepair, dailiesFor, brasiliaDate, xpForLevel,
@@ -15,15 +17,36 @@ import { PROFILES, type QualityLevel } from '../../lib/quality';
 import { disconnect } from '../../game/net/network';
 import { storeSession } from '../../lib/api';
 
+const ClosingCtx = createContext(false);
+
+/**
+ * Menu em tela cheia: abas para os menus principais no topo, conteúdo em cartões,
+ * animação de entrada e de saída.
+ */
 function Panel({ title, children, wide }: { title: string; children: React.ReactNode; wide?: boolean }) {
+  const closing = useContext(ClosingCtx);
+  const current = useGame((s) => s.menu);
+  const hasSave = useGame((s) => !!s.save);
+  const close = () => { sfx('click'); useGame.getState().set({ menu: null }); };
+  const clean = title.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/u, '');
+  const isMain = MENU_BUTTONS.some((b) => b.id === current);
   return (
-    <div className="modal" onPointerDown={(e) => e.target === e.currentTarget && useGame.getState().set({ menu: null })}>
+    <div className={`modal full ${closing ? 'closing' : ''}`} onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <div className={`panel menu ${wide ? 'wide' : ''}`}>
         <div className="panel-head">
-          <h2>{title}</h2>
-          <button className="close" onClick={() => { sfx('click'); useGame.getState().set({ menu: null }); }}>✖</button>
+          <h2>{clean}</h2>
+          <button className="close" aria-label="Fechar" onClick={close}><X className="ico" /></button>
         </div>
-        <div className="panel-body">{children}</div>
+        {isMain && hasSave && (
+          <nav className="menu-tabs">
+            {MENU_BUTTONS.map((b) => (
+              <button key={b.id} className={b.id === current ? 'on' : ''} onClick={() => { if (b.id !== current) { sfx('click'); useGame.getState().set({ menu: b.id, ...(b.id === 'friends' ? { unreadChat: 0 } : {}) }); } }}>
+                <b.icon className="ico" /><span>{b.label}</span>
+              </button>
+            ))}
+          </nav>
+        )}
+        <div className="panel-body" key={current ?? ''}>{children}</div>
       </div>
     </div>
   );
@@ -520,8 +543,23 @@ function JobsMenu() {
 export function Menus() {
   const menu = useGame((s) => s.menu) as Menu;
   const save = useGame((s) => s.save);
+  // mantém o último menu na tela por um instante para a animação de saída
+  const [shown, setShown] = useState<Menu>(menu);
+  const [closing, setClosing] = useState(false);
+  useEffect(() => {
+    if (menu) { setShown(menu); setClosing(false); return; }
+    if (!shown) return;
+    setClosing(true);
+    const t = setTimeout(() => { setShown(null); setClosing(false); }, 180);
+    return () => clearTimeout(t);
+  }, [menu]);
+  const m = menu ?? shown;
+  return <ClosingCtx.Provider value={closing && !menu}>{renderMenu(m, !!save)}</ClosingCtx.Provider>;
+}
+
+function renderMenu(menu: Menu, hasSave: boolean) {
   if (menu === 'settings') return <SettingsMenu />;
-  if (!menu || !save) return null;
+  if (!menu || !hasSave) return null;
   switch (menu) {
     case 'map': return <MapMenu />;
     case 'missions': return <MissionsMenu />;

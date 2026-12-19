@@ -33,6 +33,8 @@ interface Settings {
   showFps: boolean;
 }
 
+export interface Celebration { id: number; kind: 'mission' | 'level'; title: string; subtitle?: string; money?: number; xp?: number; extra?: string }
+
 interface GameStore {
   screen: Screen;
   session: SessionInfo | null;
@@ -40,6 +42,7 @@ interface GameStore {
   connected: boolean;
   menu: Menu;
   notices: Notice[];
+  celebrations: Celebration[];
   chat: ChatLine[];
   unreadChat: number;
   trackedMission: string | null;
@@ -60,6 +63,7 @@ interface GameStore {
   set: (p: Partial<GameStore>) => void;
   notify: (kind: Notice['kind'], text: string) => void;
   dismiss: (id: number) => void;
+  celebrate: (c: Omit<Celebration, 'id'>) => void;
   updateSettings: (p: Partial<Settings>) => void;
 }
 
@@ -80,6 +84,7 @@ export const useGame = create<GameStore>((set, get) => ({
   connected: false,
   menu: null,
   notices: [],
+  celebrations: [],
   chat: [],
   unreadChat: 0,
   trackedMission: localStorage.getItem('gbj.tracked'),
@@ -110,6 +115,7 @@ export const useGame = create<GameStore>((set, get) => ({
     setTimeout(() => get().dismiss(id), kind === 'error' || kind === 'warn' ? 4500 : 3200);
   },
   dismiss: (id) => set({ notices: get().notices.filter((n) => n.id !== id) }),
+  celebrate: (c) => set({ celebrations: [...get().celebrations.slice(-3), { ...c, id: nid++ }] }),
   updateSettings: (p) => {
     const settings = { ...get().settings, ...p };
     localStorage.setItem('gbj.settings', JSON.stringify(settings));

@@ -83,8 +83,20 @@ export function sfx(name: Sfx) {
     case 'buy': tone(660, 0.1, 'triangle', 0.2); tone(880, 0.15, 'triangle', 0.2, 0.1); break;
     case 'error': tone(220, 0.18, 'sawtooth', 0.12); tone(180, 0.22, 'sawtooth', 0.12, 0.12); break;
     case 'chat': tone(1200, 0.07, 'sine', 0.15); tone(1500, 0.09, 'sine', 0.12, 0.07); break;
-    case 'mission': [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 'triangle', 0.2, i * 0.11)); break;
-    case 'levelup': [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.3, 'square', 0.1, i * 0.08)); break;
+    case 'mission':
+      // fanfarra: arpejo subindo, acorde final com brilho e um "tchss" de prato
+      [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.2, i * 0.1));
+      [1047, 1319, 1568].forEach((f) => tone(f, 0.9, 'triangle', 0.13, 0.42));
+      [523, 659].forEach((f) => tone(f / 2, 0.9, 'sawtooth', 0.05, 0.42));
+      noise(0.6, 7000, 0.08, 0.42, sfxBus, 0.7);
+      break;
+    case 'levelup':
+      [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.28, 'square', 0.09, i * 0.07));
+      [784, 988, 1175, 1568].forEach((f) => tone(f, 1.1, 'triangle', 0.12, 0.45));
+      tone(196, 1.1, 'sawtooth', 0.06, 0.45);
+      noise(0.8, 8000, 0.09, 0.45, sfxBus, 0.6);
+      [2093, 2637, 3136].forEach((f, i) => tone(f, 0.12, 'sine', 0.06, 0.6 + i * 0.09));
+      break;
     case 'jump': tone(300, 0.15, 'sine', 0.15, 0, sfxBus, 600); break;
     case 'step': noise(0.05, 900, 0.05); break;
     case 'door': noise(0.25, 300, 0.2, 0, sfxBus, 3); tone(140, 0.15, 'sine', 0.2, 0.1); break;
