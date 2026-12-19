@@ -41,7 +41,7 @@ export function App() {
   }, []);
   return (
     <>
-      {(screen === 'title' || screen === 'login' || screen === 'select') && <MenuBackdrop />}
+      {(screen === 'title' || screen === 'login' || screen === 'select') && <MenuBackdrop paused={screen === 'select'} />}
       {screen === 'title' && <TitleScreen />}
       {screen === 'login' && <LoginScreen />}
       {screen === 'select' && <SelectScreen />}

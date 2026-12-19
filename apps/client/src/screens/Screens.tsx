@@ -54,7 +54,7 @@ class SceneGuard extends Component<{ children: ReactNode }, { failed: boolean }>
 }
 
 /** A cidade de verdade passando ao fundo da abertura, do login e da escolha de personagem. */
-export function MenuBackdrop() {
+export function MenuBackdrop({ paused = false }: { paused?: boolean }) {
   const [ready, setReady] = useState(false);
   return (
     <div className="menu-backdrop" aria-hidden>
@@ -64,7 +64,7 @@ export function MenuBackdrop() {
       <div className={`backdrop-3d ${ready ? 'on' : ''}`}>
         <SceneGuard>
           <Suspense fallback={null}>
-            <TitleScene onReady={() => setReady(true)} />
+            <TitleScene paused={paused} onReady={() => setReady(true)} />
           </Suspense>
         </SceneGuard>
       </div>
@@ -127,35 +127,53 @@ export function LoginScreen() {
   );
 }
 
+const CharacterShowcase = lazy(() => import('./CharacterShowcase'));
+
 export function SelectScreen() {
   const session = useGame((s) => s.session)!;
   const [sel, setSel] = useState<CharacterId>(session.user.character ?? 'g');
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const c = characterById(sel);
   const choose = async () => {
+    setBusy(true);
     try {
       await api('/me/character', { body: { character: sel } });
+      sfx('coin');
       useGame.setState({ session: { ...session, user: { ...session.user, character: sel } }, screen: 'loading' });
     } catch (e) {
       setErr((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   };
   return (
     <div className="screen select-screen">
-      <h2>Escolha seu personagem</h2>
-      <div className="char-cards">
-        {CHARACTERS.map((c) => (
-          <button key={c.id} className={`char-card ${sel === c.id ? 'on' : ''}`} onClick={() => { sfx('click'); setSel(c.id); }}>
-            <div className="char-portrait" style={{ background: `linear-gradient(180deg, ${c.baseAppearance.hairColor} 0 22%, ${c.baseAppearance.skin} 22% 55%, ${shirtColor(c.baseAppearance.shirt)} 55%)` }}>
-              <span>{c.id.toUpperCase()}</span>
-            </div>
-            <b>{c.nickname}</b>
-            <small>{c.personality}</small>
-            <small>✨ <b>{c.ability.name}</b>: {c.ability.description}</small>
-          </button>
-        ))}
+      <div className="showcase">
+        <SceneGuard>
+          <Suspense fallback={null}>
+            <CharacterShowcase id={sel} />
+          </Suspense>
+        </SceneGuard>
+        <div className="showcase-name"><b>{c.defaultName}</b><span>{c.nickname}</span></div>
       </div>
-      {err && <p className="error">{err}</p>}
-      <button className="btn big primary" onClick={choose}>Jogar com {characterById(sel).nickname}</button>
+      <div className="select-panel">
+        <h2>Escolha seu personagem</h2>
+        <div className="char-tabs">
+          {CHARACTERS.map((ch) => (
+            <button key={ch.id} className={`char-tab ${sel === ch.id ? 'on' : ''}`} onClick={() => { sfx('click'); setSel(ch.id); }}>
+              <span className="char-badge" style={{ background: shirtColor(ch.baseAppearance.shirt) }}>{ch.defaultName[0]}</span>
+              <span><b>{ch.defaultName}</b><small>{ch.nickname}</small></span>
+            </button>
+          ))}
+        </div>
+        <div className="char-info">
+          <p>{c.personality}</p>
+          <p className="ability">✨ <b>{c.ability.name}</b>: {c.ability.description}</p>
+        </div>
+        {err && <p className="error">{err}</p>}
+        <button className="menu-item primary play" disabled={busy} onClick={choose}><i>▶</i>{busy ? 'Entrando...' : `Jogar com ${c.defaultName}`}</button>
+      </div>
     </div>
   );
 }

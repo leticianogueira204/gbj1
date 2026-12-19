@@ -1,13 +1,27 @@
 /** Página só de desenvolvimento (character-preview.html): mostra os três protagonistas lado a lado. */
 import { createRoot } from 'react-dom/client';
 import { Canvas } from '@react-three/fiber';
-import { CHARACTERS } from '@gbj/shared';
+import { CHARACTERS, type Appearance } from '@gbj/shared';
 import { Character } from '../game/player/Character';
+import { shirtLabelFor } from '../game/player/labels';
+import { STORY_LOOKS } from '../game/npc/npcLooks';
+import { Pedestrians } from '../game/npc/Npcs';
 
 const params = new URLSearchParams(location.search);
 const anim = (params.get('anim') ?? 'idle') as 'idle';
 const view = params.get('view') ?? 'front';
+const zoom = params.get('zoom') === 'head';
+const outfit = params.get('outfit') === '1';
+const npcs = params.get('npcs') === '1';
+const peds = params.get('peds') === '1';
 const angle = view === 'back' ? Math.PI : view === 'side' ? Math.PI / 2 : view === 'three' ? 0.5 : 0;
+
+// conjunto de itens da loja para conferir no modelo
+const OUTFITS: Partial<Appearance>[] = [
+  { hat: 'cap-black', glasses: 'glasses-sun', backpack: 'backpack-explorer', shoes: 'sneaker-gold', accessory: 'watch-sport', pants: 'pants-cargo' },
+  { hat: 'hat-bucket', glasses: 'glasses-round', backpack: 'backpack-blue', shoes: 'sneaker-neon', accessory: 'necklace-shell', pants: 'shorts-beach', shirt: 'shirt-detective' },
+  { hat: 'cap-red', shoes: 'sneaker-white', accessory: 'wristband-black', pants: 'jeans-blue', shirt: 'shirt-green-tropical' },
+];
 
 function Scene() {
   return (
@@ -19,9 +33,15 @@ function Scene() {
         <circleGeometry args={[4, 48]} />
         <meshStandardMaterial color="#6b5a8e" />
       </mesh>
-      {CHARACTERS.map((c, i) => (
-        <group key={c.id} position={[(i - 1) * 0.9, 0, 0]} rotation={[0, angle, 0]}>
-          <Character appearance={c.baseAppearance} getAnim={() => anim} />
+      {npcs && Object.entries(STORY_LOOKS).map(([id, look], i) => (
+        <group key={id} position={[(i - 4.5) * 0.75, 0, 0]} rotation={[0, angle, 0]} scale={1.13}>
+          <Character appearance={look} getAnim={() => anim} />
+        </group>
+      ))}
+      {peds && <Pedestrians count={600} />}
+      {!npcs && !peds && CHARACTERS.map((c, i) => (
+        <group key={c.id} position={[(i - 1) * (zoom ? 0.6 : 0.9), 0, 0]} rotation={[0, angle, 0]}>
+          <Character appearance={{ ...c.baseAppearance, ...(outfit ? OUTFITS[i] : {}) }} label={shirtLabelFor(c.id)} getAnim={() => anim} />
         </group>
       ))}
     </>
@@ -29,7 +49,7 @@ function Scene() {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <Canvas shadows camera={{ position: [0, 1.25, 3.2], fov: 40 }} onCreated={({ camera }) => camera.lookAt(0, 1.0, 0)}>
+  <Canvas shadows camera={peds ? { position: [9, 2.4, 205], fov: 50 } : npcs ? { position: [0, 1.4, 6.2], fov: 45 } : zoom ? { position: [0, 1.75, 1.7], fov: 30 } : { position: [0, 1.25, 3.2], fov: 40 }} onCreated={({ camera }) => (peds ? camera.lookAt(0, 1.2, 190) : camera.lookAt(0, zoom ? 1.68 : 1.0, 0))}>
     <Scene />
   </Canvas>,
 );

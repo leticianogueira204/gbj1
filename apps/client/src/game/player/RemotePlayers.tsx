@@ -6,6 +6,7 @@ import { characterById, type Appearance } from '@gbj/shared';
 import { remotePlayers, sample, type RemotePlayer } from '../net/network';
 import { useGame } from '../../state/store';
 import { Character } from './Character';
+import { shirtLabelFor } from './labels';
 
 function Remote({ p }: { p: RemotePlayer }) {
   const g = useRef<THREE.Group>(null!);
@@ -32,10 +33,11 @@ function Remote({ p }: { p: RemotePlayer }) {
       drawTag(tag, text.split('|')[0], text.split('|')[1], p.role === 'visitor' ? '#ffd166' : '#ffffff');
     }
   });
+  const label = useMemo(() => (p.role === 'visitor' ? undefined : shirtLabelFor(p.character)), [p.role, p.character]);
   return (
     <group ref={g}>
       <group visible={!p.vehicleId}>
-        <Character appearance={appearance} getAnim={() => (p.vehicleId ? 'drive' : (p.anim as 'idle'))} />
+        <Character appearance={appearance} label={label} getAnim={() => (p.vehicleId ? 'drive' : (p.anim as 'idle'))} />
       </group>
       <sprite position={[0, 2.6, 0]} scale={[2.4, 1.2, 1]} material={tag.mat} />
     </group>

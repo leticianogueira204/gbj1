@@ -10,6 +10,7 @@ import { RigidBody, CapsuleCollider, CuboidCollider, useRapier, type RapierRigid
 import { runSpeed, WALK_SPEED, characterById, vehicleById } from '@gbj/shared';
 import { useGame, input, local } from '../../state/store';
 import { Character } from './Character';
+import { shirtLabelFor } from './labels';
 import { VehicleModel } from '../vehicles/VehicleModel';
 import { vehicles, send } from '../net/network';
 import { setEngine, sfx } from '../../audio/audio';
@@ -62,6 +63,7 @@ export function LocalPlayer() {
   }, [world]);
 
   const ability = save ? characterById(save.character).ability.id : '';
+  const label = useMemo(() => shirtLabelFor(save?.character), [save?.character]);
   const attrs = save?.attributes;
 
   useFrame((_, rawDt) => {
@@ -263,7 +265,7 @@ export function LocalPlayer() {
       <RigidBody ref={(r) => { carBody.current = r!; carBodyGlobal = r; }} type="kinematicPosition" colliders={false} position={[0, -500, 0]}>
         <CuboidCollider args={[0.9, 0.6, 2.1]} position={[0, 0.65, 0]} />
       </RigidBody>
-      <group ref={visual}>{appearance && <Character appearance={appearance} getAnim={() => local.anim} getSpeed={() => local.speed} />}</group>
+      <group ref={visual}>{appearance && <Character appearance={appearance} label={label} getAnim={() => local.anim} getSpeed={() => local.speed} />}</group>
       <group ref={carVisual} visible={false}>
         <DrivenCar model={rv?.model} color={rv?.color} wheels={rv?.wheels} damage={rv?.damage ?? 0} getSpeed={() => carSpeed.current} getSteer={() => steer.current} />
       </group>

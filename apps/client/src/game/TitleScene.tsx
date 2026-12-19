@@ -48,7 +48,7 @@ function Flyby() {
   return null;
 }
 
-export default function TitleScene({ onReady }: { onReady?: () => void }) {
+export default function TitleScene({ onReady, paused = false }: { onReady?: () => void; paused?: boolean }) {
   const quality = useGame((s) => s.settings.quality);
   const prof = PROFILES[quality];
   useEffect(() => {
@@ -64,6 +64,7 @@ export default function TitleScene({ onReady }: { onReady?: () => void }) {
   return (
     <Canvas
       className="title-canvas"
+      frameloop={paused ? 'demand' : 'always'}
       shadows={prof.shadows}
       dpr={Math.min(prof.dpr, 1.25)}
       gl={{ antialias: prof.antialias, powerPreference: 'high-performance' }}

@@ -59,7 +59,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* títulos e números de destaque na fonte de jogo */
 h1, h2, h3, .btn.big, .btn.primary, .panel-head h2, .obj-title, .money, .clock, .profile-chip .name, .cs-title,
-.dialogue .speaker, .char-portrait, .char-card b, .menu-item, .tabs button, .avatar, .badge, .invite {
+.dialogue .speaker, .menu-item, .tabs button, .avatar, .badge, .invite {
   font-family: var(--font-display); font-weight: 400; letter-spacing: .4px;
 }
 .btn.big, .btn.primary { text-transform: none; text-shadow: 0 1px 0 #fff6; }
@@ -121,11 +121,34 @@ input, select { background: rgba(255,255,255,0.95); color: #1b1035; border: none
 .tabs button { background: rgba(255,255,255,.08); border: 2px solid transparent; border-radius: 10px; padding: 7px 12px; font-weight: 800; }
 .tabs button.on { border-color: var(--accent); background: rgba(255,122,26,.25); }
 
-.select-screen h2 { font-size: 1.8rem; text-shadow: 0 3px 0 #1b1035; margin: 0; }
-.char-cards { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
-.char-card { width: min(250px, 80vw); background: var(--panel); border: 3px solid transparent; border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 6px; text-align: left; }
-.char-card.on { border-color: var(--accent); transform: translateY(-4px); box-shadow: 0 12px 30px #ff7a1a55; }
-.char-portrait { height: 120px; border-radius: 12px; display: flex; align-items: flex-end; justify-content: flex-end; padding: 8px; font-weight: 900; font-size: 2rem; text-shadow: 0 2px 4px #000; }
+.select-screen { flex-direction: row; gap: clamp(8px, 3vw, 40px); padding: calc(12px + var(--safe-t)) calc(16px + var(--safe-r)) calc(12px + var(--safe-b)) calc(16px + var(--safe-l)); }
+.showcase { position: relative; width: min(46vw, 480px); height: min(88vh, 600px); flex-shrink: 0; }
+.showcase-canvas { position: absolute !important; inset: 0; }
+.showcase-name { position: absolute; left: 0; right: 0; bottom: 4%; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.showcase-name b { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.8rem, 5vw, 3rem); line-height: 1; color: #ffd23f; text-shadow: 0 4px 0 #1b1035, 0 0 20px #0008; transform: skewX(-8deg); }
+.showcase-name span { font-family: var(--font-display); background: #00c2c7; color: #08272a; padding: 2px 12px; margin-top: 4px; transform: skewX(-10deg); box-shadow: 3px 3px 0 #1b1035; }
+.select-panel { width: min(420px, 50vw); display: flex; flex-direction: column; gap: 10px; background: var(--panel); border-left: 6px solid #00c2c7; padding: 16px 18px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%); animation: rise .4s ease-out both; }
+.select-screen h2 { font-size: clamp(1.3rem, 3vw, 1.8rem); text-shadow: 0 3px 0 #1b1035; margin: 0; }
+.char-tabs { display: flex; gap: 8px; }
+.char-tab { flex: 1; display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: rgba(255,255,255,.07); border: 2px solid transparent; border-radius: 10px; text-align: left; transition: transform .12s, border-color .12s; }
+.char-tab b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 1.05rem; }
+.char-tab small { display: block; font-size: .7rem; opacity: .8; }
+.char-tab.on { border-color: #ffd23f; background: rgba(255,210,63,.14); transform: translateY(-2px); }
+.char-badge { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 1.1rem; color: #fff; text-shadow: 0 2px 2px #000; border: 2px solid #fff6; flex-shrink: 0; }
+.char-info { font-size: .9rem; line-height: 1.35; }
+.char-info p { margin: 0 0 6px; }
+.char-info .ability { color: #ffe8c2; }
+.menu-item.play { animation: none; justify-content: center; }
+@media (orientation: portrait) {
+  .select-screen { flex-direction: column; }
+  .showcase { width: 90vw; height: 44vh; }
+  .select-panel { width: min(440px, 94vw); }
+}
+@media (max-height: 430px) {
+  .select-panel { padding: 10px 14px; gap: 6px; }
+  .char-info { font-size: .78rem; }
+  .char-tab small { display: none; }
+}
 .loading-screen p { font-weight: 800; }
 .tip { opacity: .8; font-size: .9rem; }
 

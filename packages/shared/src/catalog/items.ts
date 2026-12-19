@@ -26,7 +26,7 @@ export const ITEMS: ItemDef[] = [
   { id: 'shirt-white-wave', name: 'Camiseta Onda Branca', slot: 'shirt', price: 150, color: '#f5f5f5', color2: '#3d9be9' },
   { id: 'shirt-orange-sunset', name: 'Camiseta Pôr do Sol', slot: 'shirt', price: 220, color: '#f77f00' },
   { id: 'shirt-purple-neon', name: 'Camiseta Neon Roxa', slot: 'shirt', price: 350, color: '#7b2cbf', color2: '#00f5d4', minLevel: 3 },
-  { id: 'shirt-detective', name: 'Jaqueta de Detetive', slot: 'shirt', price: 600, color: '#8d6e4f', color2: '#3b2a1a', minLevel: 5 },
+  { id: 'shirt-detective', name: 'Jaqueta de Detetive', slot: 'shirt', price: 600, color: '#8d6e4f', color2: '#3b2a1a', variant: 'jacket', minLevel: 5 },
   // Calças e bermudas
   { id: 'shorts-black', name: 'Bermuda Preta', slot: 'pants', price: 0, color: '#1b1b1b' },
   { id: 'shorts-navy', name: 'Bermuda Azul-Marinho', slot: 'pants', price: 0, color: '#1d3557' },
